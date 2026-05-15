@@ -5,6 +5,7 @@ import Link from "next/link"
 import dynamic from "next/dynamic"
 import type { Agent, CronJob } from "@/lib/types"
 import { useAgentsContext } from "@/app/agents-provider"
+import { useI18n } from "@/lib/i18n"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Map as MapIcon, LayoutGrid, List, X, MessageSquare, User } from "lucide-react"
 import { ErrorState } from "@/components/ErrorState"
@@ -107,18 +108,19 @@ const VIEW_ICONS: Record<View, React.ComponentType<{ size: number }>> = {
   feed: List,
 }
 
-const VIEW_OPTIONS: { key: View; label: string }[] = [
-  { key: "map", label: "Map" },
-  { key: "grid", label: "Grid" },
-  { key: "feed", label: "Feed" },
-]
-
 /* ──────────────────────────────────────────────
    Main page
    ────────────────────────────────────────────── */
 export default function HomePage() {
   const router = useRouter()
   const { agents, loading: agentsLoading, error: agentsError, refresh: refreshAgents } = useAgentsContext()
+  const { t } = useI18n()
+
+  const VIEW_OPTIONS: { key: View; label: string }[] = [
+    { key: "map", label: t('home.viewMap') },
+    { key: "grid", label: t('home.viewGrid') },
+    { key: "feed", label: t('home.viewFeed') },
+  ]
   const [crons, setCrons] = useState<CronJob[]>([])
   const [selected, setSelected] = useState<Agent | null>(null)
   const [cronsLoading, setCronsLoading] = useState(true)
@@ -134,7 +136,7 @@ export default function HomePage() {
     setCronsError(null)
     fetch("/api/crons")
       .then((r) => {
-        if (!r.ok) throw new Error("Failed to fetch crons")
+        if (!r.ok) throw new Error(t('home.fetchCronsError'))
         return r.json()
       })
       .then((cronData) => {
@@ -243,7 +245,7 @@ export default function HomePage() {
                 key={opt.key}
                 onClick={() => setView(opt.key)}
                 className="focus-ring"
-                aria-label={`${opt.label} view`}
+                aria-label={t('home.mapView', { opt: opt.label })}
                 aria-pressed={isActive}
                 style={{
                   padding: "5px 14px",
@@ -307,7 +309,7 @@ export default function HomePage() {
                   display: "inline-block",
                 }}
               />
-              Healthy
+              {t('home.healthy')}
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <span
@@ -319,7 +321,7 @@ export default function HomePage() {
                   display: "inline-block",
                 }}
               />
-              Errors
+              {t('home.errors')}
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <span
@@ -331,7 +333,7 @@ export default function HomePage() {
                   display: "inline-block",
                 }}
               />
-              No crons
+              {t('home.noCrons')}
             </span>
           </div>
         )}
@@ -386,7 +388,7 @@ export default function HomePage() {
                 ref={closeRef}
                 onClick={() => setSelected(null)}
                 className="focus-ring"
-                aria-label="Close detail panel"
+                aria-label={t('home.closePanel')}
                 style={{
                   width: 30,
                   height: 30,
@@ -479,7 +481,7 @@ export default function HomePage() {
                 <button
                   onClick={() => router.push(`/chat/${selected.id}`)}
                   className="focus-ring btn-scale"
-                  aria-label={`Open chat with ${selected.name}`}
+                  aria-label={t('home.openChat', { name: selected.name })}
                   style={{
                     flex: 1,
                     display: "flex",
@@ -498,12 +500,12 @@ export default function HomePage() {
                   }}
                 >
                   <MessageSquare size={16} />
-                  Message
+                  {t('home.message')}
                 </button>
                 <Link
                   href={`/agents/${selected.id}`}
                   className="focus-ring btn-scale"
-                  aria-label={`View full profile of ${selected.name}`}
+                  aria-label={t('home.viewProfile', { name: selected.name })}
                   style={{
                     flex: 1,
                     display: "flex",
@@ -523,7 +525,7 @@ export default function HomePage() {
                   }}
                 >
                   <User size={16} />
-                  Profile
+                  {t('home.profile')}
                 </Link>
               </div>
             </div>
@@ -549,7 +551,7 @@ export default function HomePage() {
                     padding: "0 var(--space-4) var(--space-2)",
                   }}
                 >
-                  Capabilities
+                  {t('home.capabilities')}
                 </div>
                 <div
                   style={{
@@ -612,7 +614,7 @@ export default function HomePage() {
                       padding: "0 var(--space-4) var(--space-2)",
                     }}
                   >
-                    Organization
+                    {t('home.organization')}
                   </div>
                   <div
                     style={{
@@ -659,7 +661,7 @@ export default function HomePage() {
                               color: "var(--text-tertiary)",
                             }}
                           >
-                            Reports to
+                            {t('home.reportsTo')}
                           </div>
                         </div>
                         <span
@@ -712,7 +714,7 @@ export default function HomePage() {
                               color: "var(--text-tertiary)",
                             }}
                           >
-                            Direct report
+                            {t('home.directReport')}
                           </div>
                         </div>
                         <span
@@ -743,7 +745,7 @@ export default function HomePage() {
                       padding: "0 var(--space-4) var(--space-2)",
                     }}
                   >
-                    Scheduled Tasks
+                    {t('home.scheduledTasks')}
                   </div>
                   <div
                     style={{

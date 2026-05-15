@@ -4,20 +4,18 @@ import { useCallback } from 'react';
 import { NavLinks } from '@/components/NavLinks';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { MobileSidebar } from '@/components/MobileSidebar';
-import { SidebarUsageWidget } from '@/components/sidebar/SidebarUsageWidget';
 import { GlobalSearch, SearchTrigger } from '@/components/GlobalSearch';
 import { useSettings } from '@/app/settings-provider';
+import { useI18n } from '@/lib/i18n';
 
 /**
- * Sidebar -- client wrapper that coordinates desktop sidebar, mobile sidebar,
+ * Sidebar — client wrapper that coordinates desktop sidebar, mobile sidebar,
  * and the Cmd+K search palette. Rendered inside layout.tsx.
  */
 export function Sidebar() {
   const { settings } = useSettings();
+  const { t } = useI18n();
   const openSearch = useCallback(() => {
-    // We trigger the search modal by simulating Cmd+K.
-    // Instead, we expose a controlled open state via a custom event.
-    // The GlobalSearch component listens for this.
     window.dispatchEvent(new CustomEvent('clawport:open-search'));
   }, []);
 
@@ -52,16 +50,21 @@ export function Sidebar() {
                 }}
               />
             ) : (
-              <img
-                src="/clawport-logo.png"
-                alt=""
+              <div
                 style={{
-                  width: '72px',
-                  height: '72px',
-                  objectFit: 'contain',
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  background: 'var(--accent-fill)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '22px',
                   flexShrink: 0,
                 }}
-              />
+              >
+                {'\u{1F4E1}'}
+              </div>
             )}
             <div>
               <div
@@ -72,8 +75,8 @@ export function Sidebar() {
                   color: 'var(--text-primary)',
                 }}
               >
-                {(!settings.portalName || settings.portalName === 'ClawPort')
-                  ? <>Claw<span style={{ color: 'var(--accent)' }}>Port</span></>
+                {(!settings.portalName || settings.portalName === 'A2A Dash')
+                  ? <>A2A<span style={{ color: 'var(--accent)' }}>Dash</span></>
                   : settings.portalName}
               </div>
               <div
@@ -83,7 +86,7 @@ export function Sidebar() {
                   letterSpacing: '0.01em',
                 }}
               >
-                {settings.portalSubtitle ?? 'Command Centre'}
+                {settings.portalSubtitle ?? t('sidebar.defaultSubtitle')}
               </div>
             </div>
           </div>
@@ -94,7 +97,7 @@ export function Sidebar() {
           <SearchTrigger onClick={openSearch} />
         </div>
 
-        <NavLinks bottomSlot={<SidebarUsageWidget />} />
+        <NavLinks />
         <ThemeToggle />
       </aside>
 

@@ -5,14 +5,17 @@ export interface SlashCommand {
   description: string
 }
 
-export const COMMANDS: SlashCommand[] = [
-  { name: '/clear', description: 'Clear conversation history' },
-  { name: '/help', description: 'Show available commands' },
-  { name: '/info', description: 'Show agent profile summary' },
-  { name: '/soul', description: "Show agent's SOUL.md persona" },
-  { name: '/tools', description: "List agent's available tools" },
-  { name: '/crons', description: "Show agent's scheduled jobs" },
-]
+type TFunc = (key: string, vars?: Record<string, string | number>) => string
+
+export function getCommands(t: TFunc): SlashCommand[] {
+  return [
+    { name: '/clear', description: t('slash.clearDesc') },
+    { name: '/help', description: t('slash.helpDesc') },
+    { name: '/info', description: t('slash.infoDesc') },
+    { name: '/tools', description: t('slash.toolsDesc') },
+    { name: '/skills', description: t('slash.skillsDesc') },
+  ]
+}
 
 export interface ParsedCommand {
   command: string
@@ -25,7 +28,7 @@ export function isSlashInput(input: string): boolean {
 }
 
 /** Parse a complete slash command from input. Returns null if not a valid command. */
-export function parseSlashCommand(input: string): ParsedCommand | null {
+export function parseSlashCommand(input: string, t: TFunc): ParsedCommand | null {
   const trimmed = input.trimStart()
   if (!trimmed.startsWith('/')) return null
 
@@ -33,37 +36,37 @@ export function parseSlashCommand(input: string): ParsedCommand | null {
   const command = spaceIdx === -1 ? trimmed.toLowerCase() : trimmed.slice(0, spaceIdx).toLowerCase()
   const args = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx + 1).trim()
 
-  const match = COMMANDS.find(c => c.name === command)
+  const match = getCommands(t).find(c => c.name === command)
   if (!match) return null
 
   return { command: match.name, args }
 }
 
 /** Return commands matching a partial input (e.g. "/cl" matches "/clear"). */
-export function matchCommands(partial: string): SlashCommand[] {
+export function matchCommands(partial: string, t: TFunc): SlashCommand[] {
   const trimmed = partial.trimStart().toLowerCase()
   if (!trimmed.startsWith('/')) return []
 
-  // Show all commands for bare "/"
-  if (trimmed === '/') return [...COMMANDS]
+  const cmds = getCommands(t)
+  if (trimmed === '/') return [...cmds]
 
-  return COMMANDS.filter(c => c.name.startsWith(trimmed))
+  return cmds.filter(c => c.name.startsWith(trimmed))
 }
 
 /** Execute a slash command and return the formatted content string for a system message. */
-export function executeCommand(command: string, agent: Agent): { content: string; action?: 'clear' } {
+export function executeCommand(command: string, agent: Agent, t: TFunc): { content: string; action?: 'clear' } {
   switch (command) {
     case '/clear':
-      return { content: 'Conversation cleared.', action: 'clear' }
+      return { content: t('slash.cleared'), action: 'clear' }
 
     case '/help':
       return {
         content: [
-          '**Available commands**',
+          t('slash.helpHeader'),
           '',
-          ...COMMANDS.map(c => `\`${c.name}\` -- ${c.description}`),
+          ...getCommands(t).map(c => `\`${c.name}\` -- ${c.description}`),
           '',
-          'Type `/` to see the command menu.',
+          t('slash.helpFooter'),
         ].join('\n'),
       }
 
@@ -75,49 +78,47 @@ export function executeCommand(command: string, agent: Agent): { content: string
           '',
           agent.description,
           '',
-          `Tools: ${agent.tools.length > 0 ? agent.tools.join(', ') : 'none'}`,
-          `Cron jobs: ${agent.crons.length}`,
-          agent.memoryPath ? `Memory: ${agent.memoryPath}` : 'Memory: not configured',
-        ].join('\n'),
+          `${agent.healthy ? t('slash.infoOnline') : t('slash.infoOffline')}`,
+          t('slash.infoUrl', { url: agent.url }),
+          agent.a2aVersion ? t('slash.infoVersion', { version: agent.a2aVersion }) : '',
+          t('slash.infoTools', { tools: agent.tools.length > 0 ? agent.tools.join(', ') : t('slash.none') }),
+          t('slash.infoSkills', { skills: agent.skills.length > 0 ? agent.skills.join(', ') : t('slash.none') }),
+        ].filter(Boolean).join('\n'),
       }
-
-    case '/soul': {
-      if (!agent.soul) {
-        return { content: `No SOUL.md found for ${agent.name}.` }
-      }
-      return { content: agent.soul }
-    }
 
     case '/tools': {
       if (agent.tools.length === 0) {
-        return { content: `${agent.name} has no tools configured.` }
+        return { content: t('slash.noTools', { name: agent.name }) }
       }
       return {
         content: [
-          `**${agent.name}'s tools**`,
+          t('slash.toolsHeader', { name: agent.name }),
           '',
-          ...agent.tools.map(t => `- ${t}`),
+          ...agent.tools.map(tool => `- ${tool}`),
         ].join('\n'),
       }
     }
 
-    case '/crons': {
-      if (agent.crons.length === 0) {
-        return { content: `${agent.name} has no cron jobs.` }
+    case '/skills': {
+      const skills = agent.skills
+      const capabilities = agent.capabilities
+      if (skills.length === 0 && Object.keys(capabilities).length === 0) {
+        return { content: t('slash.noSkills', { name: agent.name }) }
       }
-      return {
-        content: [
-          `**${agent.name}'s cron jobs**`,
-          '',
-          ...agent.crons.map(c => {
-            const status = c.enabled ? c.status : 'disabled'
-            return `- **${c.name}** (${c.scheduleDescription}) -- ${status}`
-          }),
-        ].join('\n'),
+      const lines: string[] = [t('slash.skillsHeader', { name: agent.name }), '']
+      if (skills.length > 0) {
+        lines.push(t('slash.skillsSub'), ...skills.map(s => `- ${s}`), '')
       }
+      if (Object.keys(capabilities).length > 0) {
+        lines.push(t('slash.capabilitiesSub'))
+        for (const [key, val] of Object.entries(capabilities)) {
+          lines.push(`- ${key}: ${val ? t('slash.yes') : t('slash.no')}`)
+        }
+      }
+      return { content: lines.join('\n') }
     }
 
     default:
-      return { content: `Unknown command: ${command}` }
+      return { content: t('slash.unknownCommand', { cmd: command }) }
   }
 }

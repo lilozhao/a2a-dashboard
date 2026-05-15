@@ -14,6 +14,7 @@ import dagre from "@dagrejs/dagre"
 import type { Agent, CronJob } from "@/lib/types"
 import { buildTeams } from "@/lib/teams"
 import { nodeTypes } from "@/components/AgentNode"
+import { useI18n } from "@/lib/i18n"
 
 interface OrgMapProps {
   agents: Agent[]
@@ -297,6 +298,7 @@ function applySelection(
 // ── Component ──────────────────────────────────────────────────
 
 export function OrgMap({ agents, crons, selectedId, onNodeClick }: OrgMapProps) {
+  const { t } = useI18n()
   const [layout, setLayout] = useState<MapLayout>("hierarchy")
 
   // Expensive dagre computation -- only recomputes when agents/crons/layout change
@@ -390,7 +392,7 @@ export function OrgMap({ agents, crons, selectedId, onNodeClick }: OrgMapProps) 
                     }),
               }}
             >
-              {opt === "teams" ? "Teams" : "Hierarchy"}
+              {opt === "teams" ? t('orgMap.teams') : t('orgMap.hierarchy')}
             </button>
           )
         })}

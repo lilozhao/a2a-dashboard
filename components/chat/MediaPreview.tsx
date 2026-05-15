@@ -1,6 +1,7 @@
 'use client'
 import React from 'react'
 import type { MediaAttachment } from '@/lib/conversations'
+import { useI18n } from '@/lib/i18n'
 
 interface MediaPreviewProps {
   attachments: MediaAttachment[]
@@ -8,6 +9,7 @@ interface MediaPreviewProps {
 }
 
 export function MediaPreview({ attachments, onRemove }: MediaPreviewProps) {
+  const { t } = useI18n()
   if (attachments.length === 0) return null
 
   return (
@@ -32,7 +34,7 @@ export function MediaPreview({ attachments, onRemove }: MediaPreviewProps) {
           {att.type === 'image' ? (
             <img
               src={att.url}
-              alt={att.name || 'Preview'}
+              alt={att.name || t('chat.preview')}
               style={{
                 width: '100%',
                 height: '100%',
@@ -79,7 +81,7 @@ export function MediaPreview({ attachments, onRemove }: MediaPreviewProps) {
           {/* Remove button */}
           <button
             onClick={() => onRemove(i)}
-            aria-label="Remove attachment"
+            aria-label={t('chat.removeAttachment')}
             style={{
               position: 'absolute',
               top: 2,

@@ -7,6 +7,7 @@ import { parseMedia, addMessage, updateLastMessage, deleteOnServer } from '@/lib
 import { buildApiContent } from '@/lib/multimodal'
 import { generateId } from '@/lib/id'
 import { useSettings } from '@/app/settings-provider'
+import { useI18n } from '@/lib/i18n'
 import { isSlashInput, matchCommands, parseSlashCommand, executeCommand } from '@/lib/slash-commands'
 import type { SlashCommand } from '@/lib/slash-commands'
 import { FileAttachment } from './FileAttachment'
@@ -70,7 +71,7 @@ function inlineFormat(text: string): React.ReactNode {
   return parts.length === 1 ? parts[0] : <>{parts}</>
 }
 
-function CodeBlock({ code, keyProp }: { code: string; keyProp: number }) {
+function CodeBlock({ code, keyProp, t }: { code: string; keyProp: number; t: (key: string, vars?: Record<string, string | number>) => string }) {
   const [copied, setCopied] = useState(false)
 
   function handleCopy() {
@@ -85,16 +86,16 @@ function CodeBlock({ code, keyProp }: { code: string; keyProp: number }) {
       <button
         className="code-copy-btn focus-ring"
         onClick={handleCopy}
-        aria-label="Copy code"
+        aria-label={t('chat.copyCode')}
       >
-        {copied ? 'Copied!' : 'Copy'}
+        {copied ? t('chat.copied') : t('chat.copy')}
       </button>
       <pre><code>{code}</code></pre>
     </div>
   )
 }
 
-function formatMessage(content: string): React.ReactNode {
+function formatMessage(content: string, t: (key: string, vars?: Record<string, string | number>) => string): React.ReactNode {
   if (!content) return null
   const lines = content.split('\n')
   const result: React.ReactNode[] = []
@@ -109,7 +110,7 @@ function formatMessage(content: string): React.ReactNode {
         codeLines = []
       } else {
         inCodeBlock = false
-        result.push(<CodeBlock key={i} keyProp={i} code={codeLines.join('\n')} />)
+        result.push(<CodeBlock key={i} keyProp={i} code={codeLines.join('\n')} t={t} />)
         codeLines = []
       }
       continue
@@ -166,18 +167,18 @@ function formatMessage(content: string): React.ReactNode {
 
 /* ── Timestamp formatting ──────────────────────────────── */
 
-function formatTimestamp(ts: number): string {
+function formatTimestamp(ts: number, t: (key: string, vars?: Record<string, string | number>) => string, locale: string): string {
   const now = new Date()
   const date = new Date(ts)
   const isToday = now.toDateString() === date.toDateString()
   const yesterday = new Date(now)
   yesterday.setDate(yesterday.getDate() - 1)
   const isYesterday = yesterday.toDateString() === date.toDateString()
-  const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+  const time = date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', hour12: true })
 
-  if (isToday) return `Today ${time}`
-  if (isYesterday) return `Yesterday ${time}`
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ` ${time}`
+  if (isToday) return `${t('chat.today')} ${time}`
+  if (isYesterday) return `${t('chat.yesterday')} ${time}`
+  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' }) + ` ${time}`
 }
 
 function shouldShowTimestamp(messages: Message[], index: number): boolean {
@@ -299,6 +300,8 @@ function renderMedia(media: MediaAttachment[], isUser: boolean) {
 export function ConversationView({ agent, conversation, onUpdate, onBack }: ConversationViewProps) {
   const router = useRouter()
   const { settings } = useSettings()
+  const { t, locale } = useI18n()
+  const dateLocale = locale === 'zh' ? 'zh-CN' : 'en-US'
   const [input, setInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
   const [pendingAttachments, setPendingAttachments] = useState<MediaAttachment[]>([])
@@ -412,7 +415,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
       const finalContent = fullContent
       onUpdate(agent.id, prev => updateLastMessage(prev, agent.id, assistantMsgId, finalContent, false))
     } catch {
-      onUpdate(agent.id, prev => updateLastMessage(prev, agent.id, assistantMsgId, 'Error getting response. Check API connection.', false))
+      onUpdate(agent.id, prev => updateLastMessage(prev, agent.id, assistantMsgId, t('chat.streamError'), false))
     } finally {
       setIsStreaming(false)
       textareaRef.current?.focus()
@@ -420,7 +423,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
   }, [input, pendingAttachments, isStreaming, agent.id, onUpdate])
 
   function runSlashCommand(command: string) {
-    const result = executeCommand(command, agent)
+    const result = executeCommand(command, agent, t)
     if (result.action === 'clear') {
       clearChat()
     } else {
@@ -472,7 +475,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      const parsed = parseSlashCommand(input)
+      const parsed = parseSlashCommand(input, t)
       if (parsed) {
         runSlashCommand(parsed.command)
         return
@@ -680,7 +683,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
           <button
             className="md:hidden btn-ghost focus-ring"
             onClick={onBack}
-            aria-label="Back to agents"
+            aria-label={t('chat.backToAgents')}
             style={{
               padding: 'var(--space-1) var(--space-2)',
               borderRadius: 'var(--radius-sm)',
@@ -694,7 +697,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="15 18 9 12 15 6" />
             </svg>
-            Back
+            {t('chat.back')}
           </button>
         )}
 
@@ -725,7 +728,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
             }}>
-              {agent.title}{agent.model && ` · ${agent.model.split('/').pop()}`}{messages.length > 1 && ' · Synced'}
+              {agent.title}{agent.model && ` · ${agent.model.split('/').pop()}`}{messages.length > 1 && ` · ${t('chat.synced')}`}
             </div>
           </div>
         </div>
@@ -734,7 +737,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)' }}>
           <button
             className="btn-ghost focus-ring"
-            aria-label="View agent profile"
+            aria-label={t('chat.viewAgentProfile')}
             onClick={() => router.push(`/agents/${agent.id}`)}
             style={{
               padding: 'var(--space-2)',
@@ -752,7 +755,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
           </button>
           <button
             className="btn-ghost focus-ring"
-            aria-label="Clear conversation"
+            aria-label={t('chat.clearConversation')}
             onClick={clearChat}
             style={{
               padding: 'var(--space-2)',
@@ -804,7 +807,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
               fontWeight: 'var(--weight-semibold)',
               color: 'var(--accent)',
             }}>
-              Drop files to attach
+              {t('chat.dropFiles')}
             </div>
           </div>
         )}
@@ -844,7 +847,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
                   fontSize: 'var(--text-caption2)',
                   color: 'var(--text-tertiary)',
                 }}>
-                  {formatTimestamp(msg.timestamp)}
+                  {formatTimestamp(msg.timestamp, t, dateLocale)}
                 </div>
               )}
 
@@ -905,7 +908,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
                     fontSize: 'var(--text-footnote)',
                     lineHeight: 'var(--leading-relaxed)',
                   }}>
-                    {formatMessage(msg.content)}
+                    {formatMessage(msg.content, t)}
                   </div>
                 </div>
               )}
@@ -957,7 +960,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
                         fontSize: 'var(--text-subheadline)',
                         lineHeight: 'var(--leading-relaxed)',
                       }}>
-                        {formatMessage(textContent)}
+                        {formatMessage(textContent, t)}
                         {/* Streaming cursor */}
                         {isLastAssistant && textContent && (
                           <span style={{
@@ -1103,7 +1106,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
                 const val = e.target.value
                 setInput(val)
                 if (isSlashInput(val) && !val.includes(' ')) {
-                  const matches = matchCommands(val)
+                  const matches = matchCommands(val, t)
                   setSlashMatches(matches)
                   setSlashIndex(0)
                 } else {
@@ -1112,7 +1115,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
               }}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              placeholder={`Message ${agent.name}...`}
+              placeholder={t('chat.messagePlaceholder', { name: agent.name })}
               rows={1}
               disabled={isStreaming}
               style={{
@@ -1141,7 +1144,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
               className="focus-ring"
               onClick={() => sendMessage()}
               disabled={!hasContent || isStreaming}
-              aria-label="Send message"
+              aria-label={t('chat.send')}
               style={{
                 width: 32,
                 height: 32,
@@ -1173,7 +1176,7 @@ export function ConversationView({ agent, conversation, onUpdate, onBack }: Conv
           textAlign: 'center',
           marginTop: 'var(--space-1)',
         }}>
-          Enter to send &middot; Shift+Enter for newline &middot; / for commands
+          {t('chat.inputHint')}
         </div>
       </div>
     </div>

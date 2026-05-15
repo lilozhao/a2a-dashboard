@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 
 export interface BreadcrumbItem {
   label: string;
@@ -10,11 +11,12 @@ export interface BreadcrumbItem {
 }
 
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
+  const { t } = useI18n()
   if (items.length === 0) return null;
 
   return (
     <nav
-      aria-label="Breadcrumb"
+      aria-label={t('breadcrumb.navAria')}
       className="animate-fade-in"
       style={{
         height: '32px',

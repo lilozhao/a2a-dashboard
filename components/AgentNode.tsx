@@ -2,10 +2,12 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react"
 import type { Agent, CronJob } from "@/lib/types"
 import { AgentAvatar } from "@/components/AgentAvatar"
+import { useI18n } from "@/lib/i18n"
 
 type AgentNodeData = Agent & { crons: CronJob[] } & Record<string, unknown>
 
 export function AgentNode({ data, selected }: NodeProps) {
+  const { t } = useI18n()
   const agent = data as AgentNodeData
   const hasCrons = agent.crons && agent.crons.length > 0
   const hasErrors = hasCrons && agent.crons.some((c: CronJob) => c.status === "error")
@@ -112,7 +114,7 @@ export function AgentNode({ data, selected }: NodeProps) {
               borderRadius: 10,
             }}
           >
-            {toolCount} tools
+            {t('agentNode.tools', { n: toolCount })}
           </span>
         )}
         {reportCount > 0 && (
@@ -126,7 +128,7 @@ export function AgentNode({ data, selected }: NodeProps) {
               borderRadius: 10,
             }}
           >
-            {reportCount} reports
+            {t('agentNode.reports', { n: reportCount })}
           </span>
         )}
         {agent.model && (
@@ -170,7 +172,7 @@ export function AgentNode({ data, selected }: NodeProps) {
                 background: hasErrors ? "var(--system-red)" : "var(--system-green)",
               }}
             />
-            {cronCount} cron{cronCount !== 1 ? "s" : ""}
+            {t('agentNode.crons', { n: cronCount })}
           </span>
         )}
       </div>

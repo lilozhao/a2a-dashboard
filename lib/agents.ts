@@ -1,28 +1,19 @@
 import { Agent } from '@/lib/types'
-import { readFileSync, existsSync } from 'fs'
 import { loadRegistry } from '@/lib/agents-registry'
 
 export async function getAgents(): Promise<Agent[]> {
-  const workspacePath = process.env.WORKSPACE_PATH || ''
-  const registry = loadRegistry()
+  const registry = await loadRegistry()
 
   return registry.map((entry) => {
-    let soul: string | null = null
-    if (entry.soulPath && workspacePath) {
-      try {
-        const fullPath = workspacePath + '/' + entry.soulPath
-        if (existsSync(fullPath)) {
-          soul = readFileSync(fullPath, 'utf-8')
-        }
-      } catch {
-        soul = null
-      }
-    }
-    return {
+    const agent: Agent = {
       ...entry,
-      soul,
+      soul: entry.description || null,
       crons: [],
+      healthy: (entry as Agent).healthy ?? false,
+      lastHeartbeat: (entry as Agent).lastHeartbeat ?? null,
+      a2aVersion: (entry as Agent).a2aVersion ?? null,
     }
+    return agent
   })
 }
 

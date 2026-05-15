@@ -1,43 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Map, MessageSquare, Columns3, Clock, Brain, Mic, Check, Keyboard, AlertCircle, Loader2, CheckCircle2, XCircle, ArrowLeft, ArrowRight, Rocket, RotateCcw } from 'lucide-react'
+import { Map, MessageSquare, Activity, Check, AlertCircle, Loader2, CheckCircle2, XCircle, ArrowLeft, ArrowRight, Rocket, RotateCcw } from 'lucide-react'
 import { useSettings } from '@/app/settings-provider'
 import { useTheme } from '@/app/providers'
+import { useI18n } from '@/lib/i18n'
 import { THEMES } from '@/lib/themes'
 import type { ThemeId } from '@/lib/themes'
 import { fetchOnboarded, syncOnboarded } from '@/lib/conversations'
-
-// ---------------------------------------------------------------------------
-// Accent color presets (same as settings page)
-// ---------------------------------------------------------------------------
-
-const ACCENT_PRESETS = [
-  { label: 'Red', value: '#EF4444' },
-  { label: 'Gold', value: '#F5C518' },
-  { label: 'Blue', value: '#3B82F6' },
-  { label: 'Green', value: '#22C55E' },
-  { label: 'Orange', value: '#F97316' },
-  { label: 'Purple', value: '#A855F7' },
-  { label: 'Pink', value: '#EC4899' },
-  { label: 'Teal', value: '#14B8A6' },
-  { label: 'Cyan', value: '#06B6D4' },
-  { label: 'Indigo', value: '#6366F1' },
-  { label: 'Rose', value: '#F43F5E' },
-  { label: 'Lime', value: '#84CC16' },
-]
-
-// ---------------------------------------------------------------------------
-// Feature cards for overview step
-// ---------------------------------------------------------------------------
-
-const FEATURES = [
-  { icon: Map, name: 'Agent Map', desc: 'Visual org chart of all your AI agents' },
-  { icon: MessageSquare, name: 'Chat', desc: 'Direct conversations with any agent' },
-  { icon: Columns3, name: 'Kanban', desc: 'Task board for agent work management' },
-  { icon: Clock, name: 'Crons', desc: 'Scheduled jobs with status monitoring' },
-  { icon: Brain, name: 'Memory', desc: 'Shared context and knowledge files' },
-]
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -81,6 +51,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
     setAccentColor,
   } = useSettings()
   const { theme, setTheme } = useTheme()
+  const { t } = useI18n()
 
   const [visible, setVisible] = useState(false)
   const [step, setStep] = useState(0)
@@ -92,10 +63,37 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
 
   // System check state
   const [agentsStatus, setAgentsStatus] = useState<CheckStatus>('loading')
-  const [cronsStatus, setCronsStatus] = useState<CheckStatus>('loading')
   const [agents, setAgents] = useState<SystemCheckAgent[]>([])
   const [agentsError, setAgentsError] = useState<string | null>(null)
-  const [cronsError, setCronsError] = useState<string | null>(null)
+
+  // Theme label map
+  const THEME_LABELS: Record<ThemeId, string> = {
+    dark: t('theme.dark'),
+    glass: t('theme.glass'),
+    color: t('theme.color'),
+    light: t('theme.light'),
+  }
+
+  const ACCENT_PRESETS = [
+    { label: t('settings.accentColors.red'), value: '#EF4444' },
+    { label: t('settings.accentColors.gold'), value: '#F5C518' },
+    { label: t('settings.accentColors.blue'), value: '#3B82F6' },
+    { label: t('settings.accentColors.green'), value: '#22C55E' },
+    { label: t('settings.accentColors.orange'), value: '#F97316' },
+    { label: t('settings.accentColors.purple'), value: '#A855F7' },
+    { label: t('settings.accentColors.pink'), value: '#EC4899' },
+    { label: t('settings.accentColors.teal'), value: '#14B8A6' },
+    { label: t('settings.accentColors.cyan'), value: '#06B6D4' },
+    { label: t('settings.accentColors.indigo'), value: '#6366F1' },
+    { label: t('settings.accentColors.rose'), value: '#F43F5E' },
+    { label: t('settings.accentColors.lime'), value: '#84CC16' },
+  ]
+
+  const FEATURES = [
+    { icon: Map, name: t('onboarding.featureAgentMap'), desc: t('onboarding.featureAgentMapDesc') },
+    { icon: MessageSquare, name: t('onboarding.featureChat'), desc: t('onboarding.featureChatDesc') },
+    { icon: Activity, name: t('onboarding.featureHealth'), desc: t('onboarding.featureHealthDesc') },
+  ]
 
   // First-run detection
   useEffect(() => {
@@ -107,18 +105,15 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
       return
     }
     if (typeof window !== 'undefined') {
-      const localFlag = localStorage.getItem('clawport-onboarded')
-      // Always verify with server -- workspace may have moved since last session
+      const localFlag = localStorage.getItem('a2a-dash-onboarded')
       fetchOnboarded().then(onboarded => {
         if (onboarded) {
-          if (!localFlag) localStorage.setItem('clawport-onboarded', '1')
+          if (!localFlag) localStorage.setItem('a2a-dash-onboarded', '1')
         } else {
-          // Server says not onboarded (workspace changed or fresh install)
-          if (localFlag) localStorage.removeItem('clawport-onboarded')
+          if (localFlag) localStorage.removeItem('a2a-dash-onboarded')
           setVisible(true)
         }
       }).catch(() => {
-        // Server unreachable -- trust localStorage if set, show wizard if not
         if (!localFlag) setVisible(true)
       })
     }
@@ -133,11 +128,8 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
 
   function runSystemChecks() {
     setAgentsStatus('loading')
-    setCronsStatus('loading')
     setAgentsError(null)
-    setCronsError(null)
 
-    // Check agents
     fetch('/api/agents')
       .then(r => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
@@ -153,47 +145,22 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
           })))
           setAgentsStatus('ok')
         } else {
-          setAgentsError('No agents found. Check your agents.json or workspace config.')
+          setAgentsError(t('onboarding.noAgentsFound'))
           setAgentsStatus('error')
         }
       })
       .catch(() => {
-        setAgentsError('Could not reach agent registry. Is the server running?')
+        setAgentsError(t('onboarding.registryUnreachable'))
         setAgentsStatus('error')
-      })
-
-    // Check crons (validates gateway + openclaw binary)
-    fetch('/api/crons')
-      .then(async r => {
-        if (!r.ok) {
-          const body = await r.json().catch(() => null)
-          const serverMsg = body?.error
-          throw new Error(serverMsg || `HTTP ${r.status}`)
-        }
-        return r.json()
-      })
-      .then(() => {
-        setCronsStatus('ok')
-      })
-      .catch((err: Error) => {
-        const msg = err.message || ''
-        if (msg.includes('Failed to fetch cron') || msg.includes('JSON') || msg.includes('Unexpected token')) {
-          setCronsError('Cron list failed -- OpenClaw CLI may be printing log output before JSON. Try: OPENCLAW_LOG_LEVEL=error clawport dev')
-        } else {
-          setCronsError('Could not reach OpenClaw gateway. Run: openclaw gateway run')
-        }
-        setCronsStatus('error')
       })
   }
 
-  const TOTAL_STEPS = 7
+  const TOTAL_STEPS = 6
 
   const handleNext = useCallback(() => {
-    // Commit operator name on step 1 (system check)
     if (step === 1) {
       setOperatorName(localOperator || null)
     }
-    // Commit dashboard name/subtitle on step 2 (naming step)
     if (step === 2) {
       setPortalName(localName || null)
       setPortalSubtitle(localSubtitle || null)
@@ -203,7 +170,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
       setStep(step + 1)
     } else {
       if (!forceOpen) {
-        localStorage.setItem('clawport-onboarded', '1')
+        localStorage.setItem('a2a-dash-onboarded', '1')
         syncOnboarded(true)
       }
       setVisible(false)
@@ -217,8 +184,8 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
 
   if (!visible) return null
 
-  const systemAllOk = agentsStatus === 'ok' && cronsStatus === 'ok'
-  const systemLoading = agentsStatus === 'loading' || cronsStatus === 'loading'
+  const systemAllOk = agentsStatus === 'ok'
+  const systemLoading = agentsStatus === 'loading'
 
   return (
     <div
@@ -286,7 +253,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 marginBottom: 'var(--space-3)',
                 lineHeight: 1,
               }}>
-                {settings.portalEmoji ?? '\ud83e\udd9e'}
+                {settings.portalEmoji ?? '🦞'}
               </div>
               <h2 style={{
                 fontSize: 'var(--text-large-title)',
@@ -295,7 +262,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 color: 'var(--text-primary)',
                 marginBottom: 'var(--space-2)',
               }}>
-                Welcome to ClawPort
+                {t('onboarding.step0Title')}
               </h2>
               <p style={{
                 fontSize: 'var(--text-body)',
@@ -305,9 +272,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 margin: '0 auto',
                 marginBottom: 'var(--space-5)',
               }}>
-                A visual command centre for your AI agent team.
-                Built to give you direct, real-time access to every agent
-                in your OpenClaw workspace.
+                {t('onboarding.step0Desc')}
               </p>
 
               <div style={{
@@ -317,9 +282,9 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 textAlign: 'left',
               }}>
                 {[
-                  { emoji: '🗺️', title: 'Map & Chat', desc: 'Interactive agent org chart with direct messaging' },
-                  { emoji: '⚡', title: 'Monitor', desc: 'Cron jobs, shared memory, and task management' },
-                  { emoji: '🎨', title: 'Personalize', desc: 'Five themes, accent colors, and custom branding' },
+                  { emoji: '🗺️', title: t('onboarding.featureMapTitle'), desc: t('onboarding.featureMapDesc') },
+                  { emoji: '⚡', title: t('onboarding.featureMonitorTitle'), desc: t('onboarding.featureMonitorDesc') },
+                  { emoji: '🎨', title: t('onboarding.featurePersonalizeTitle'), desc: t('onboarding.featurePersonalizeDesc') },
                 ].map(item => (
                   <div
                     key={item.title}
@@ -359,7 +324,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 color: 'var(--text-quaternary)',
                 marginTop: 'var(--space-4)',
               }}>
-                Built by John Rice with Jarvis (OpenClaw AI)
+                {t('onboarding.footer')}
               </p>
             </div>
           )}
@@ -374,14 +339,14 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 color: 'var(--text-primary)',
                 marginBottom: 'var(--space-1)',
               }}>
-                System Check
+                {t('onboarding.step1Title')}
               </h2>
               <p style={{
                 fontSize: 'var(--text-subheadline)',
                 color: 'var(--text-tertiary)',
                 marginBottom: 'var(--space-4)',
               }}>
-                Verifying your OpenClaw connection...
+                {t('onboarding.step1Subtitle')}
               </p>
 
               {/* Your Name input */}
@@ -392,12 +357,12 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                   color: 'var(--text-tertiary)',
                   marginBottom: 'var(--space-1)',
                 }}>
-                  Your Name
+                  {t('onboarding.yourName')}
                 </label>
                 <input
                   type="text"
                   className="apple-input"
-                  placeholder="Your Name"
+                  placeholder={t('onboarding.yourNamePlaceholder')}
                   value={localOperator}
                   onChange={e => setLocalOperator(e.target.value)}
                   style={{
@@ -428,50 +393,16 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                       fontWeight: 'var(--weight-medium)',
                       color: 'var(--text-primary)',
                     }}>
-                      Agent Registry
+                      {t('onboarding.a2aRegistry')}
                     </div>
                     {agentsStatus === 'ok' && (
                       <div style={{ fontSize: 'var(--text-caption1)', color: 'var(--text-tertiary)' }}>
-                        {agents.length} agent{agents.length !== 1 ? 's' : ''} found
+                        {t('onboarding.agentsDiscovered', { n: agents.length })}
                       </div>
                     )}
                     {agentsError && (
                       <div style={{ fontSize: 'var(--text-caption1)', color: 'var(--system-red)' }}>
                         {agentsError}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Gateway check */}
-                <div style={{
-                  padding: 'var(--space-3) var(--space-4)',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--fill-quaternary)',
-                  border: `1px solid ${cronsStatus === 'error' ? 'var(--system-red)' : 'var(--separator)'}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--space-3)',
-                }}>
-                  {cronsStatus === 'loading' && <Loader2 size={18} style={{ color: 'var(--text-tertiary)', animation: 'spin 1s linear infinite' }} />}
-                  {cronsStatus === 'ok' && <CheckCircle2 size={18} style={{ color: 'var(--system-green)' }} />}
-                  {cronsStatus === 'error' && <XCircle size={18} style={{ color: 'var(--system-red)' }} />}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{
-                      fontSize: 'var(--text-subheadline)',
-                      fontWeight: 'var(--weight-medium)',
-                      color: 'var(--text-primary)',
-                    }}>
-                      OpenClaw Gateway
-                    </div>
-                    {cronsStatus === 'ok' && (
-                      <div style={{ fontSize: 'var(--text-caption1)', color: 'var(--text-tertiary)' }}>
-                        Connected to gateway
-                      </div>
-                    )}
-                    {cronsError && (
-                      <div style={{ fontSize: 'var(--text-caption1)', color: 'var(--system-red)' }}>
-                        {cronsError}
                       </div>
                     )}
                   </div>
@@ -489,7 +420,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                     fontWeight: 600,
                     marginBottom: 'var(--space-2)',
                   }}>
-                    Your Agent Team
+                    {t('onboarding.yourNetwork')}
                   </div>
                   <div style={{
                     padding: 'var(--space-2)',
@@ -524,13 +455,15 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                     color: 'var(--text-tertiary)',
                     marginTop: 'var(--space-2)',
                   }}>
-                    Does this look like your team? If not, check your <code style={{
+                    {t('onboarding.networkCheckHint').split('A2A_REGISTRY_URL')[0]}
+                    <code style={{
                       fontSize: 'var(--text-caption2)',
                       background: 'var(--code-bg)',
                       padding: '1px 4px',
                       borderRadius: 3,
                       color: 'var(--code-text)',
-                    }}>agents.json</code> configuration.
+                    }}>A2A_REGISTRY_URL</code>
+                    {t('onboarding.networkCheckHint').split('A2A_REGISTRY_URL')[1] || ''}
                   </p>
                 </div>
               )}
@@ -553,14 +486,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                     color: 'var(--text-secondary)',
                     lineHeight: 'var(--leading-relaxed)',
                   }}>
-                    Run <code style={{
-                      fontSize: 'var(--text-caption2)',
-                      background: 'var(--code-bg)',
-                      padding: '1px 4px',
-                      borderRadius: 3,
-                      color: 'var(--code-text)',
-                    }}>clawport setup</code> in your terminal to auto-detect and configure your environment.
-                    You can continue setup and fix this later.
+                    {t('onboarding.networkErrorHint')}
                   </div>
                 </div>
               )}
@@ -585,7 +511,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                   }}
                 >
                   <RotateCcw size={16} />
-                  Retry Checks
+                  {t('onboarding.retryChecks')}
                 </button>
               )}
             </div>
@@ -601,14 +527,14 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 color: 'var(--text-primary)',
                 marginBottom: 'var(--space-1)',
               }}>
-                Name Your Dashboard
+                {t('onboarding.step2Title')}
               </h2>
               <p style={{
                 fontSize: 'var(--text-subheadline)',
                 color: 'var(--text-tertiary)',
                 marginBottom: 'var(--space-5)',
               }}>
-                Personalize your command centre.
+                {t('onboarding.step2Subtitle')}
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
@@ -619,12 +545,12 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                     color: 'var(--text-tertiary)',
                     marginBottom: 'var(--space-1)',
                   }}>
-                    Dashboard Name
+                    {t('onboarding.dashboardName')}
                   </label>
                   <input
                     type="text"
                     className="apple-input"
-                    placeholder="ClawPort"
+                    placeholder={t('onboarding.dashboardNamePlaceholder')}
                     value={localName}
                     onChange={e => setLocalName(e.target.value)}
                     autoFocus
@@ -643,12 +569,12 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                     color: 'var(--text-tertiary)',
                     marginBottom: 'var(--space-1)',
                   }}>
-                    Subtitle
+                    {t('onboarding.subtitle')}
                   </label>
                   <input
                     type="text"
                     className="apple-input"
-                    placeholder="Command Centre"
+                    placeholder={t('onboarding.subtitlePlaceholder')}
                     value={localSubtitle}
                     onChange={e => setLocalSubtitle(e.target.value)}
                     style={{
@@ -677,7 +603,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                   fontWeight: 600,
                   marginBottom: 'var(--space-2)',
                 }}>
-                  Preview
+                  {t('onboarding.preview')}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
                   <div style={{
@@ -693,7 +619,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                     fontSize: 16,
                     flexShrink: 0,
                   }}>
-                    {settings.portalEmoji ?? '\ud83e\udd9e'}
+                    {settings.portalEmoji ?? '🦞'}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{
@@ -705,13 +631,13 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
                     }}>
-                      {localName || 'ClawPort'}
+                      {localName || t('onboarding.dashboardNamePlaceholder')}
                     </div>
                     <div style={{
                       fontSize: 'var(--text-caption2)',
                       color: 'var(--text-tertiary)',
                     }}>
-                      {localSubtitle || 'Command Centre'}
+                      {localSubtitle || t('onboarding.subtitlePlaceholder')}
                     </div>
                   </div>
                   <div style={{
@@ -745,14 +671,14 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 color: 'var(--text-primary)',
                 marginBottom: 'var(--space-1)',
               }}>
-                Choose a Theme
+                {t('onboarding.step3Title')}
               </h2>
               <p style={{
                 fontSize: 'var(--text-subheadline)',
                 color: 'var(--text-tertiary)',
                 marginBottom: 'var(--space-4)',
               }}>
-                Pick the look that suits you. This applies live.
+                {t('onboarding.step3Subtitle')}
               </p>
 
               <div style={{
@@ -760,12 +686,12 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
                 gap: 'var(--space-3)',
               }}>
-                {THEMES.map(t => {
-                  const isActive = theme === t.id
+                {THEMES.map(th => {
+                  const isActive = theme === th.id
                   return (
                     <button
-                      key={t.id}
-                      onClick={() => setTheme(t.id)}
+                      key={th.id}
+                      onClick={() => setTheme(th.id)}
                       style={{
                         display: 'flex',
                         flexDirection: 'column',
@@ -779,13 +705,13 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                         transition: 'all 150ms var(--ease-smooth)',
                       }}
                     >
-                      <span style={{ fontSize: 28 }}>{t.emoji}</span>
+                      <span style={{ fontSize: 28 }}>{th.emoji}</span>
                       <span style={{
                         fontSize: 'var(--text-footnote)',
                         fontWeight: isActive ? 'var(--weight-semibold)' : 'var(--weight-medium)',
                         color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
                       }}>
-                        {t.label}
+                        {THEME_LABELS[th.id]}
                       </span>
                     </button>
                   )
@@ -804,14 +730,14 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 color: 'var(--text-primary)',
                 marginBottom: 'var(--space-1)',
               }}>
-                Accent Color
+                {t('onboarding.step4Title')}
               </h2>
               <p style={{
                 fontSize: 'var(--text-subheadline)',
                 color: 'var(--text-tertiary)',
                 marginBottom: 'var(--space-4)',
               }}>
-                Personalize with your favorite color.
+                {t('onboarding.step4Subtitle')}
               </p>
 
               <div style={{
@@ -851,122 +777,8 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
             </div>
           )}
 
-          {/* Step 5: Voice Input */}
+          {/* Step 5: Overview */}
           {step === 5 && (
-            <div key="step-5" className="animate-fade-in">
-              <h2 style={{
-                fontSize: 'var(--text-title2)',
-                fontWeight: 'var(--weight-bold)',
-                letterSpacing: 'var(--tracking-tight)',
-                color: 'var(--text-primary)',
-                marginBottom: 'var(--space-1)',
-              }}>
-                Voice Input
-              </h2>
-              <p style={{
-                fontSize: 'var(--text-subheadline)',
-                color: 'var(--text-tertiary)',
-                marginBottom: 'var(--space-4)',
-                lineHeight: 'var(--leading-relaxed)',
-              }}>
-                Talk to your agents using your system&apos;s built-in dictation.
-                No microphone setup needed in the browser.
-              </p>
-
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--space-3)',
-              }}>
-                <div style={{
-                  padding: 'var(--space-4)',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--fill-quaternary)',
-                  border: '1px solid var(--separator)',
-                }}>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 'var(--space-3)',
-                    marginBottom: 'var(--space-3)',
-                  }}>
-                    <div style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 8,
-                      background: 'var(--accent-fill)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}>
-                      <Keyboard size={18} style={{ color: 'var(--accent)' }} />
-                    </div>
-                    <div>
-                      <div style={{
-                        fontSize: 'var(--text-subheadline)',
-                        fontWeight: 'var(--weight-semibold)',
-                        color: 'var(--text-primary)',
-                      }}>
-                        macOS Dictation
-                      </div>
-                      <div style={{
-                        fontSize: 'var(--text-caption1)',
-                        color: 'var(--text-tertiary)',
-                      }}>
-                        Recommended
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--space-2)',
-                    fontSize: 'var(--text-footnote)',
-                    color: 'var(--text-secondary)',
-                    lineHeight: 'var(--leading-relaxed)',
-                  }}>
-                    <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                      <span style={{ color: 'var(--accent)', fontWeight: 'var(--weight-semibold)', flexShrink: 0 }}>1.</span>
-                      <span>Open <strong>System Settings &gt; Keyboard</strong></span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                      <span style={{ color: 'var(--accent)', fontWeight: 'var(--weight-semibold)', flexShrink: 0 }}>2.</span>
-                      <span>Turn on <strong>Dictation</strong></span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                      <span style={{ color: 'var(--accent)', fontWeight: 'var(--weight-semibold)', flexShrink: 0 }}>3.</span>
-                      <span>Click any chat input, press <strong>Fn Fn</strong> (double-tap), and start talking</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{
-                  padding: 'var(--space-3)',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--fill-quaternary)',
-                  border: '1px solid var(--separator)',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 'var(--space-3)',
-                }}>
-                  <Mic size={16} style={{ color: 'var(--text-tertiary)', flexShrink: 0, marginTop: 2 }} />
-                  <div style={{
-                    fontSize: 'var(--text-caption1)',
-                    color: 'var(--text-tertiary)',
-                    lineHeight: 'var(--leading-relaxed)',
-                  }}>
-                    Your voice is converted to text by macOS, then sent as a regular message.
-                    Agents respond just like they would to typed text. Works in any input field across the app.
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Step 6: Overview */}
-          {step === 6 && (
             <div key="step-6" className="animate-fade-in">
               <h2 style={{
                 fontSize: 'var(--text-title2)',
@@ -975,14 +787,14 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
                 color: 'var(--text-primary)',
                 marginBottom: 'var(--space-1)',
               }}>
-                You&apos;re All Set
+                {t('onboarding.step5Title')}
               </h2>
               <p style={{
                 fontSize: 'var(--text-subheadline)',
                 color: 'var(--text-tertiary)',
                 marginBottom: 'var(--space-4)',
               }}>
-                Here&apos;s what you can do.
+                {t('onboarding.step5Subtitle')}
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
@@ -1063,7 +875,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
               }}
             >
               <ArrowLeft size={16} />
-              Back
+              {t('onboarding.back')}
             </button>
           ) : (
             <div />
@@ -1086,7 +898,7 @@ export function OnboardingWizard({ forceOpen, onClose }: OnboardingWizardProps) 
               gap: 6,
             }}
           >
-            {step === 0 ? 'Begin' : step === TOTAL_STEPS - 1 ? 'Get Started' : 'Next'}
+            {step === 0 ? t('onboarding.begin') : step === TOTAL_STEPS - 1 ? t('onboarding.getStarted') : t('onboarding.next')}
             {step === TOTAL_STEPS - 1 ? <Rocket size={16} /> : <ArrowRight size={16} />}
           </button>
         </div>

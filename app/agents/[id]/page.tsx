@@ -3,11 +3,12 @@ import { useEffect, useState, useRef, use, useCallback } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Upload, X } from "lucide-react"
-import type { Agent, CronJob } from "@/lib/types"
+import type { Agent } from "@/lib/types"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ErrorState } from "@/components/ErrorState"
 import { AgentAvatar } from "@/components/AgentAvatar"
 import { useSettings } from "@/app/settings-provider"
+import { useI18n } from "@/lib/i18n"
 
 function resizeImage(file: File, maxSize: number): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -46,123 +47,21 @@ const TOOL_ICONS: Record<string, string> = {
   memory_search: "\uD83E\udDE0",
 }
 
-function StatusDot({ status }: { status: CronJob["status"] }) {
+function HealthDot({ healthy }: { healthy: boolean }) {
   return (
     <span
-      className={status === "error" ? "animate-error-pulse" : ""}
       style={{
         display: "inline-block",
-        width: 6,
-        height: 6,
+        width: 8,
+        height: 8,
         borderRadius: "50%",
         flexShrink: 0,
-        background:
-          status === "ok"
-            ? "var(--system-green)"
-            : status === "error"
-              ? "var(--system-red)"
-              : "var(--text-tertiary)",
+        background: healthy ? "var(--system-green)" : "var(--system-red)",
+        boxShadow: healthy
+          ? "0 0 6px rgba(48,209,88,0.4)"
+          : "0 0 6px rgba(255,69,58,0.4)",
       }}
     />
-  )
-}
-
-function SoulViewer({ content }: { content: string }) {
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(content).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
-  }, [content])
-
-  return (
-    <div
-      style={{
-        background: "var(--bg)",
-        borderRadius: "var(--radius-md)",
-        overflow: "hidden",
-        position: "relative",
-      }}
-    >
-      <pre
-        style={{
-          fontFamily: "var(--font-mono)",
-          fontSize: "var(--text-caption1)",
-          whiteSpace: "pre-wrap",
-          lineHeight: 1.6,
-          padding: "var(--space-4)",
-          color: "var(--text-secondary)",
-          margin: 0,
-          maxHeight: 400,
-          overflowY: "auto",
-        }}
-      >
-        {content}
-      </pre>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: "var(--space-2)",
-          padding: "var(--space-2) var(--space-3)",
-          borderTop: "1px solid var(--separator)",
-        }}
-      >
-        <button
-          onClick={handleCopy}
-          className="focus-ring"
-          aria-label="Copy SOUL.md content"
-          style={{
-            background: "var(--fill-tertiary)",
-            color: "var(--text-secondary)",
-            border: "none",
-            borderRadius: "var(--radius-sm)",
-            padding: "var(--space-1) var(--space-3)",
-            fontSize: "var(--text-caption2)",
-            fontWeight: "var(--weight-medium)",
-            cursor: "pointer",
-            transition: "all 150ms var(--ease-spring)",
-          }}
-        >
-          {copied ? "Copied" : "Copy"}
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
-  }, [text])
-
-  return (
-    <button
-      onClick={handleCopy}
-      className="focus-ring"
-      aria-label={label}
-      style={{
-        background: "var(--fill-tertiary)",
-        color: "var(--text-secondary)",
-        border: "none",
-        borderRadius: "var(--radius-sm)",
-        padding: "var(--space-1) var(--space-2)",
-        fontSize: "var(--text-caption2)",
-        fontWeight: "var(--weight-medium)",
-        cursor: "pointer",
-        transition: "all 150ms var(--ease-spring)",
-        flexShrink: 0,
-      }}
-    >
-      {copied ? "Copied" : "Copy"}
-    </button>
   )
 }
 
@@ -257,32 +156,25 @@ export default function AgentDetailPage({
 }) {
   const { id } = use(params)
   const router = useRouter()
+  const { t } = useI18n()
   const { settings, setAgentOverride, clearAgentOverride } = useSettings()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [agent, setAgent] = useState<Agent | null>(null)
   const [allAgents, setAllAgents] = useState<Agent[]>([])
-  const [crons, setCrons] = useState<CronJob[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const loadData = useCallback(() => {
     setLoading(true)
     setError(null)
-    Promise.all([
-      fetch("/api/agents").then((r) => {
+    fetch("/api/agents")
+      .then((r) => {
         if (!r.ok) throw new Error("Failed to fetch agents")
         return r.json()
-      }),
-      fetch("/api/crons").then((r) => {
-        if (!r.ok) throw new Error("Failed to fetch crons")
-        return r.json()
-      }),
-    ])
-      .then(([agents, cronData]) => {
-        const cronList: CronJob[] = Array.isArray(cronData) ? cronData : cronData.crons ?? []
+      })
+      .then((agents) => {
         setAllAgents(agents)
         setAgent(agents.find((a: Agent) => a.id === id) || null)
-        setCrons(cronList.filter((cr: CronJob) => cr.agentId === id))
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
@@ -315,7 +207,7 @@ export default function AgentDetailPage({
             color: "var(--text-secondary)",
           }}
         >
-          Agent not found
+          {t('agent.notFound')}
         </div>
         <Link
           href="/"
@@ -325,7 +217,7 @@ export default function AgentDetailPage({
             fontSize: "var(--text-body)",
           }}
         >
-          &larr; Back to Map
+          &larr; {t('agent.backToMap')}
         </Link>
       </div>
     )
@@ -367,12 +259,12 @@ export default function AgentDetailPage({
               textDecoration: "none",
             }}
           >
-            &larr; Back to Map
+            &larr; {t('agent.backToMap')}
           </Link>
           <button
             onClick={() => router.push(`/chat/${agent.id}`)}
             className="focus-ring"
-            aria-label={`Open chat with ${agent.name}`}
+            aria-label={t('agent.openChat')}
             style={{
               background: "var(--accent)",
               color: "var(--accent-contrast)",
@@ -385,7 +277,7 @@ export default function AgentDetailPage({
               transition: "all 150ms var(--ease-spring)",
             }}
           >
-            Open Chat &rarr;
+            {t('agent.openChat')} &rarr;
           </button>
         </div>
       </div>
@@ -416,7 +308,7 @@ export default function AgentDetailPage({
             >
               <button
                 onClick={() => fileInputRef.current?.click()}
-                title="Upload profile image"
+                title={t('agent.uploadPhoto')}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -432,12 +324,12 @@ export default function AgentDetailPage({
                 }}
               >
                 <Upload size={10} />
-                Photo
+                {t('agent.photo')}
               </button>
               {settings.agentOverrides[agent.id]?.profileImage && (
                 <button
                   onClick={() => setAgentOverride(agent.id, { profileImage: undefined })}
-                  title="Remove photo"
+                  title={t('agent.removePhoto')}
                   style={{
                     width: 18,
                     height: 18,
@@ -523,7 +415,7 @@ export default function AgentDetailPage({
         {/* ── About card ── */}
         <Card>
           <div className="section-header" style={{ marginBottom: "var(--space-3)" }}>
-            About
+            {t('agent.about')}
           </div>
           <p
             style={{
@@ -542,7 +434,7 @@ export default function AgentDetailPage({
           {/* Tools card */}
           <Card>
             <div className="section-header" style={{ marginBottom: "var(--space-3)" }}>
-              Tools
+              {t('agent.tools')}
             </div>
             <div className="flex flex-wrap gap-2">
               {agent.tools.map((t) => (
@@ -574,7 +466,7 @@ export default function AgentDetailPage({
           {/* Hierarchy card */}
           <Card>
             <div className="section-header" style={{ marginBottom: "var(--space-3)" }}>
-              Hierarchy
+              {t('agent.hierarchy')}
             </div>
             {parent && (
               <div style={{ marginBottom: "var(--space-3)" }}>
@@ -585,7 +477,7 @@ export default function AgentDetailPage({
                     marginBottom: 2,
                   }}
                 >
-                  Reports to
+                  {t('agent.reportsTo')}
                 </div>
                 <Link
                   href={`/agents/${parent.id}`}
@@ -615,7 +507,7 @@ export default function AgentDetailPage({
                     marginBottom: 2,
                   }}
                 >
-                  Direct reports ({children.length})
+                  {t('agent.directReports', { n: children.length })}
                 </div>
                 <div
                   style={{
@@ -655,189 +547,148 @@ export default function AgentDetailPage({
                   color: "var(--text-tertiary)",
                 }}
               >
-                No hierarchy connections
+                {t('agent.noHierarchy')}
               </div>
             )}
           </Card>
         </div>
 
-        {/* ── SOUL.md card ── */}
-        {agent.soul && (
-          <Card>
-            <div className="section-header" style={{ marginBottom: "var(--space-3)" }}>
-              SOUL.md
-            </div>
-            <SoulViewer content={agent.soul} />
-          </Card>
-        )}
-
-        {/* ── Crons card ── */}
+        {/* ── Health Status card ── */}
         <Card>
-          <div
-            className="section-header"
-            style={{
-              marginBottom: "var(--space-3)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <span>Crons {crons.length > 0 && `(${crons.length})`}</span>
+          <div className="section-header" style={{ marginBottom: "var(--space-3)" }}>
+            {t('agent.healthStatus')}
           </div>
-          {crons.length === 0 ? (
-            <div
-              style={{
-                fontSize: "var(--text-footnote)",
-                color: "var(--text-tertiary)",
-              }}
-            >
-              No crons associated with this agent
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+              <HealthDot healthy={agent.healthy} />
+              <span style={{
+                fontSize: "var(--text-body)",
+                fontWeight: "var(--weight-semibold)",
+                color: agent.healthy ? "var(--system-green)" : "var(--system-red)",
+              }}>
+                {agent.healthy ? t('agent.online') : t('agent.offline')}
+              </span>
             </div>
-          ) : (
-            <div
-              style={{
-                borderRadius: "var(--radius-md)",
-                overflow: "hidden",
-                border: "1px solid var(--separator)",
-              }}
-            >
-              {crons.map((c, idx) => (
-                <div
-                  key={c.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "var(--space-2)",
-                    minHeight: 44,
-                    padding: "0 var(--space-3)",
-                    borderTop: idx > 0 ? "1px solid var(--separator)" : undefined,
-                    background:
-                      c.status === "error" ? "rgba(255,69,58,0.06)" : undefined,
-                  }}
-                >
-                  <StatusDot status={c.status} />
-                  <span
-                    style={{
-                      fontSize: "var(--text-body)",
-                      fontFamily: "var(--font-mono)",
-                      fontWeight: "var(--weight-medium)",
-                      color: "var(--text-primary)",
-                      flex: 1,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {c.name}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "var(--text-caption1)",
-                      fontFamily: "var(--font-mono)",
-                      color: "var(--text-tertiary)",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {c.schedule}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "var(--text-caption2)",
-                      fontWeight: "var(--weight-medium)",
-                      padding: "2px 8px",
-                      borderRadius: 20,
-                      flexShrink: 0,
-                      background:
-                        c.status === "ok"
-                          ? "rgba(48,209,88,0.1)"
-                          : c.status === "error"
-                            ? "rgba(255,69,58,0.1)"
-                            : "rgba(120,120,128,0.1)",
-                      color:
-                        c.status === "ok"
-                          ? "var(--system-green)"
-                          : c.status === "error"
-                            ? "var(--system-red)"
-                            : "var(--text-secondary)",
-                    }}
-                  >
-                    {c.status}
-                  </span>
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+              gap: "var(--space-3)",
+            }}>
+              <div>
+                <div style={{ fontSize: "var(--text-caption2)", color: "var(--text-tertiary)" }}>{t('agent.a2aVersion')}</div>
+                <div style={{ fontSize: "var(--text-body)", fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>
+                  {agent.a2aVersion || t('agent.unknown')}
                 </div>
-              ))}
+              </div>
+              <div>
+                <div style={{ fontSize: "var(--text-caption2)", color: "var(--text-tertiary)" }}>{t('agent.lastHeartbeat')}</div>
+                <div style={{ fontSize: "var(--text-body)", fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>
+                  {agent.lastHeartbeat ? new Date(agent.lastHeartbeat).toLocaleString("zh-CN") : t('health.nA')}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: "var(--text-caption2)", color: "var(--text-tertiary)" }}>{t('agent.endpoint')}</div>
+                <div style={{ fontSize: "var(--text-caption1)", fontFamily: "var(--font-mono)", color: "var(--text-secondary)", wordBreak: "break-all" }}>
+                  {agent.url}
+                </div>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        {/* ── Capabilities & Skills card ── */}
+        <Card>
+          <div className="section-header" style={{ marginBottom: "var(--space-3)" }}>
+            {t('agent.capabilitiesSkills')}
+          </div>
+          {agent.skills.length > 0 && (
+            <div style={{ marginBottom: "var(--space-3)" }}>
+              <div style={{ fontSize: "var(--text-caption2)", color: "var(--text-tertiary)", marginBottom: "var(--space-2)" }}>
+                {t('agent.skills')}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {agent.skills.map((s) => (
+                  <span
+                    key={s}
+                    style={{
+                      display: "inline-block",
+                      padding: "4px 12px",
+                      borderRadius: "var(--radius-sm)",
+                      background: "rgba(77,182,172,0.12)",
+                      color: "var(--accent)",
+                      fontSize: "var(--text-caption1)",
+                      fontWeight: "var(--weight-medium)",
+                    }}
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
-          {crons.length > 0 && (
-            <div style={{ textAlign: "right", marginTop: "var(--space-3)" }}>
-              <Link
-                href="/crons"
-                className="focus-ring"
-                style={{
-                  fontSize: "var(--text-footnote)",
-                  color: "var(--system-blue)",
-                  textDecoration: "none",
-                  fontWeight: "var(--weight-medium)",
-                }}
-              >
-                View all crons &rarr;
-              </Link>
+          {Object.keys(agent.capabilities).length > 0 && (
+            <div>
+              <div style={{ fontSize: "var(--text-caption2)", color: "var(--text-tertiary)", marginBottom: "var(--space-2)" }}>
+                {t('agent.capabilities')}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(agent.capabilities).map(([key, val]) => (
+                  <span
+                    key={key}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "4px 12px",
+                      borderRadius: "var(--radius-sm)",
+                      background: val ? "rgba(48,209,88,0.08)" : "rgba(120,120,128,0.08)",
+                      color: val ? "var(--system-green)" : "var(--text-tertiary)",
+                      fontSize: "var(--text-caption1)",
+                      fontWeight: "var(--weight-medium)",
+                    }}
+                  >
+                    {val ? "✓" : "✗"} {key}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {agent.skills.length === 0 && Object.keys(agent.capabilities).length === 0 && (
+            <div style={{ fontSize: "var(--text-footnote)", color: "var(--text-tertiary)" }}>
+              {t('agent.noSkills')}
             </div>
           )}
         </Card>
 
-        {/* ── Voice card ── */}
+        {/* ── A2A Connection card ── */}
         <Card>
           <div className="section-header" style={{ marginBottom: "var(--space-3)" }}>
-            Voice
+            {t('agent.a2aConnection')}
           </div>
-          {agent.voiceId ? (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--space-3)",
-              }}
-            >
-              <span
-                style={{
-                  display: "inline-block",
-                  padding: "2px 10px",
-                  borderRadius: 20,
-                  fontSize: "var(--text-caption1)",
-                  fontWeight: "var(--weight-medium)",
-                  background: "rgba(191,90,242,0.1)",
-                  color: "var(--system-purple)",
-                  border: "1px solid rgba(191,90,242,0.2)",
-                  flexShrink: 0,
-                }}
-              >
-                ElevenLabs
-              </span>
-              <span
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: "var(--text-caption2)",
-                  color: "var(--text-tertiary)",
-                  flex: 1,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {agent.voiceId}
-              </span>
-              <CopyButton text={agent.voiceId} label="Copy voice ID" />
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+            gap: "var(--space-3)",
+          }}>
+            <div>
+              <div style={{ fontSize: "var(--text-caption2)", color: "var(--text-tertiary)" }}>{t('agent.host')}</div>
+              <div style={{ fontSize: "var(--text-body)", fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>
+                {agent.host || t('health.nA')}
+              </div>
             </div>
-          ) : (
-            <div
-              style={{
-                fontSize: "var(--text-footnote)",
-                color: "var(--text-tertiary)",
-              }}
-            >
-              No voice configured
+            <div>
+              <div style={{ fontSize: "var(--text-caption2)", color: "var(--text-tertiary)" }}>{t('agent.port')}</div>
+              <div style={{ fontSize: "var(--text-body)", fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>
+                {agent.port || t('health.nA')}
+              </div>
             </div>
-          )}
+            <div>
+              <div style={{ fontSize: "var(--text-caption2)", color: "var(--text-tertiary)" }}>{t('agent.model')}</div>
+              <div style={{ fontSize: "var(--text-body)", fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>
+                {agent.model || t('agent.unknown')}
+              </div>
+            </div>
+          </div>
         </Card>
       </div>
     </div>

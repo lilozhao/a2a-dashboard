@@ -46,3 +46,6 @@ next-env.d.ts
 
 # notes
 reddit-post.md
+
+# local agent config (copy agents.example.json to agents.json)
+data/agents.json

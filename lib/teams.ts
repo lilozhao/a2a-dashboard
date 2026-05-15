@@ -1,44 +1,34 @@
-import type { Agent } from "@/lib/types"
+import type { Agent } from './types'
 
 export interface Team {
-  manager: Agent
+  manager: Agent  // aka lead — OrgMap and GridView use .manager
   members: Agent[]
 }
 
-export function buildTeams(agents: Agent[]): { root: Agent | null; teams: Team[]; soloOps: Agent[] } {
-  const root = agents.find((a) => a.reportsTo === null) ?? null
-  if (!root) return { root: null, teams: [], soloOps: [] }
+export interface TeamLayout {
+  root: Agent | null
+  teams: Team[]
+  soloOps: Agent[]
+}
 
-  const byId = new Map(agents.map((a) => [a.id, a]))
-  const teamManagers: Agent[] = []
+/** Build team layout from flat agent list. A2A agents are all solo ops by default. */
+export function buildTeams(agents: Agent[]): TeamLayout {
+  const root = agents.find(a => !a.reportsTo) || null
+  const teams: Team[] = []
   const soloOps: Agent[] = []
 
-  for (const rid of root.directReports) {
-    const r = byId.get(rid)
-    if (!r) continue
-    if (r.directReports.length > 0) {
-      teamManagers.push(r)
-    } else {
-      soloOps.push(r)
+  for (const agent of agents) {
+    if (agent.directReports.length > 0) {
+      teams.push({
+        manager: agent,
+        members: agent.directReports
+          .map(id => agents.find(a => a.id === id))
+          .filter(Boolean) as Agent[],
+      })
+    } else if (!agent.reportsTo) {
+      soloOps.push(agent)
     }
   }
-
-  const teams: Team[] = teamManagers.map((mgr) => {
-    const members: Agent[] = []
-    const visited = new Set<string>([mgr.id])
-    const queue = [...mgr.directReports]
-    while (queue.length > 0) {
-      const id = queue.shift()!
-      if (visited.has(id)) continue
-      visited.add(id)
-      const a = byId.get(id)
-      if (a) {
-        members.push(a)
-        queue.push(...a.directReports)
-      }
-    }
-    return { manager: mgr, members }
-  })
 
   return { root, teams, soloOps }
 }

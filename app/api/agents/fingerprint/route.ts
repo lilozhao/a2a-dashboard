@@ -1,60 +1,20 @@
 import { NextResponse } from 'next/server'
-import { statSync, readdirSync, existsSync } from 'fs'
-import { join } from 'path'
+import { getRegistryTimestamp } from '@/lib/a2a-client'
 
 /**
- * Lightweight fingerprint endpoint for agent change detection.
+ * Lightweight fingerprint endpoint for A2A agent change detection.
  *
- * Returns a cheap hash based on:
- *   - agents/ directory mtime + entry count
- *   - clawport/agents.json mtime (if exists)
- *   - root SOUL.md mtime (if exists)
- *
- * Avoids the expensive parts of loadRegistry() (reading file content,
- * execSync CLI calls, multi-workspace merging).
+ * Uses the A2A Registry's updatedAt timestamp instead of filesystem mtimes.
+ * The frontend polls this every 15 seconds to know when to refresh agent data.
  */
 export async function GET() {
-  const workspacePath = process.env.WORKSPACE_PATH
-
-  if (!workspacePath) {
-    return NextResponse.json({ fingerprint: 'no-workspace' })
-  }
-
-  const parts: (string | number)[] = []
-
-  // agents/ directory: mtime + entry count
-  const agentsDir = join(workspacePath, 'agents')
-  if (existsSync(agentsDir)) {
-    try {
-      const stat = statSync(agentsDir)
-      const entries = readdirSync(agentsDir)
-      parts.push(stat.mtimeMs, entries.length)
-    } catch {
-      parts.push('agents-err')
+  try {
+    const ts = await getRegistryTimestamp()
+    if (ts) {
+      return NextResponse.json({ fingerprint: ts })
     }
-  } else {
-    parts.push('no-agents-dir')
+    return NextResponse.json({ fingerprint: 'registry-unreachable' })
+  } catch {
+    return NextResponse.json({ fingerprint: 'error' })
   }
-
-  // clawport/agents.json user override mtime
-  const userRegistry = join(workspacePath, 'clawport', 'agents.json')
-  if (existsSync(userRegistry)) {
-    try {
-      parts.push(statSync(userRegistry).mtimeMs)
-    } catch {
-      parts.push('override-err')
-    }
-  }
-
-  // Root SOUL.md mtime
-  const rootSoul = join(workspacePath, 'SOUL.md')
-  if (existsSync(rootSoul)) {
-    try {
-      parts.push(statSync(rootSoul).mtimeMs)
-    } catch {
-      parts.push('soul-err')
-    }
-  }
-
-  return NextResponse.json({ fingerprint: JSON.stringify(parts) })
 }

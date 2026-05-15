@@ -16,9 +16,10 @@ export interface ClawPortSettings {
   operatorName: string | null
   agentOverrides: Record<string, AgentOverride>
   liveStreamPosition: { x: number; y: number } | null
+  language: 'en' | 'zh'
 }
 
-const STORAGE_KEY = 'clawport-settings'
+const STORAGE_KEY = 'a2a-dash-settings'
 const LEGACY_KEY = 'manor-settings'
 
 export const DEFAULTS: ClawPortSettings = {
@@ -32,6 +33,7 @@ export const DEFAULTS: ClawPortSettings = {
   operatorName: null,
   agentOverrides: {},
   liveStreamPosition: null,
+  language: 'en',
 }
 
 export function loadSettings(): ClawPortSettings {
@@ -68,6 +70,8 @@ export function loadSettings(): ClawPortSettings {
         typeof parsed.liveStreamPosition.y === 'number'
           ? { x: parsed.liveStreamPosition.x, y: parsed.liveStreamPosition.y }
           : null,
+      language:
+        parsed.language === 'zh' ? 'zh' : 'en',
     }
   } catch {
     return { ...DEFAULTS }

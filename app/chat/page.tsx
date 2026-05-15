@@ -10,6 +10,7 @@ import {
   markRead, type ConversationStore, type Message,
   fetchConversation, syncToServer, fromStoredMessage,
 } from '@/lib/conversations'
+import { useI18n } from '@/lib/i18n'
 
 function MessengerApp() {
   const router = useRouter()
@@ -200,6 +201,8 @@ function MessengerApp() {
 }
 
 function EmptyState() {
+  const { t } = useI18n()
+
   return (
     <div style={{
       flex: 1,
@@ -222,7 +225,7 @@ function EmptyState() {
         color: 'var(--text-primary)',
         letterSpacing: '-0.3px',
       }}>
-        ClawPort Messages
+        {t('chat.emptyTitle')}
       </div>
       <div style={{
         fontSize: 'var(--text-subheadline)',
@@ -230,14 +233,14 @@ function EmptyState() {
         textAlign: 'center',
         lineHeight: 'var(--leading-relaxed)',
       }}>
-        Select an agent from the sidebar to start chatting
+        {t('chat.emptyDesc')}
       </div>
       <div style={{
         fontSize: 'var(--text-caption1)',
         color: 'var(--text-quaternary)',
         marginTop: 'var(--space-2)',
       }}>
-        Press Cmd+K to search agents
+        {t('chat.emptyHint')}
       </div>
     </div>
   )

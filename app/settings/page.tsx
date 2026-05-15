@@ -4,29 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, RotateCcw, Trash2, Upload, X, RefreshCw } from 'lucide-react'
 import type { Agent } from '@/lib/types'
 import { useSettings } from '@/app/settings-provider'
+import { useI18n } from '@/lib/i18n'
 import { useAgentsContext } from '@/app/agents-provider'
 import { AgentAvatar } from '@/components/AgentAvatar'
 import { OnboardingWizard } from '@/components/OnboardingWizard'
 import { deleteOnServer } from '@/lib/conversations'
-
-// ---------------------------------------------------------------------------
-// Accent color presets
-// ---------------------------------------------------------------------------
-
-const ACCENT_PRESETS = [
-  { label: 'Red', value: '#EF4444' },
-  { label: 'Gold', value: '#F5C518' },
-  { label: 'Blue', value: '#3B82F6' },
-  { label: 'Green', value: '#22C55E' },
-  { label: 'Orange', value: '#F97316' },
-  { label: 'Purple', value: '#A855F7' },
-  { label: 'Pink', value: '#EC4899' },
-  { label: 'Teal', value: '#14B8A6' },
-  { label: 'Cyan', value: '#06B6D4' },
-  { label: 'Indigo', value: '#6366F1' },
-  { label: 'Rose', value: '#F43F5E' },
-  { label: 'Lime', value: '#84CC16' },
-]
+import type { Locale } from '@/lib/i18n'
 
 // ---------------------------------------------------------------------------
 // Image resize helper (Canvas API → 200px max dimension, base64 JPEG)
@@ -73,9 +56,11 @@ export default function SettingsPage() {
     setEmojiOnly,
     setAgentOverride,
     clearAgentOverride,
+    setLanguage,
     resetAll,
   } = useSettings()
 
+  const { t, locale } = useI18n()
   const { agents, refresh: refreshAgents, loading: agentsLoading } = useAgentsContext()
   const [wizardOpen, setWizardOpen] = useState(false)
   const [expandedAgent, setExpandedAgent] = useState<string | null>(null)
@@ -113,6 +98,21 @@ export default function SettingsPage() {
     }
   }
 
+  const ACCENT_PRESETS = [
+    { label: t('settings.accentColors.red'), value: '#EF4444' },
+    { label: t('settings.accentColors.gold'), value: '#F5C518' },
+    { label: t('settings.accentColors.blue'), value: '#3B82F6' },
+    { label: t('settings.accentColors.green'), value: '#22C55E' },
+    { label: t('settings.accentColors.orange'), value: '#F97316' },
+    { label: t('settings.accentColors.purple'), value: '#A855F7' },
+    { label: t('settings.accentColors.pink'), value: '#EC4899' },
+    { label: t('settings.accentColors.teal'), value: '#14B8A6' },
+    { label: t('settings.accentColors.cyan'), value: '#06B6D4' },
+    { label: t('settings.accentColors.indigo'), value: '#6366F1' },
+    { label: t('settings.accentColors.rose'), value: '#F43F5E' },
+    { label: t('settings.accentColors.lime'), value: '#84CC16' },
+  ]
+
   return (
     <div
       className="h-full overflow-y-auto"
@@ -135,8 +135,85 @@ export default function SettingsPage() {
             margin: '0 0 var(--space-8)',
           }}
         >
-          Settings
+          {t('nav.settings')}
         </h1>
+
+        {/* ── Section: Language ── */}
+        <section style={{ marginBottom: 'var(--space-8)' }}>
+          <div
+            style={{
+              fontSize: 'var(--text-caption1)',
+              fontWeight: 'var(--weight-semibold)',
+              letterSpacing: 'var(--tracking-wide)',
+              textTransform: 'uppercase',
+              color: 'var(--text-tertiary)',
+              padding: '0 var(--space-4) var(--space-2)',
+            }}
+          >
+            {t('settings.language')}
+          </div>
+          <div
+            style={{
+              background: 'var(--material-regular)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--separator)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                padding: 'var(--space-3) var(--space-4)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 'var(--space-3)',
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: 'var(--text-body)',
+                    fontWeight: 'var(--weight-medium)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {t('settings.language')}
+                </div>
+                <div
+                  style={{
+                    fontSize: 'var(--text-caption1)',
+                    color: 'var(--text-tertiary)',
+                    marginTop: 1,
+                  }}
+                >
+                  {t('settings.languageDesc')}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+                {(['en', 'zh'] as Locale[]).map((lang) => (
+                  <button
+                    key={lang}
+                    onClick={() => setLanguage(lang)}
+                    className="focus-ring"
+                    style={{
+                      padding: 'var(--space-2) var(--space-4)',
+                      borderRadius: 'var(--radius-sm)',
+                      background: locale === lang ? 'var(--accent-fill)' : 'var(--fill-tertiary)',
+                      color: locale === lang ? 'var(--accent)' : 'var(--text-secondary)',
+                      border: locale === lang ? '1px solid var(--accent)' : '1px solid transparent',
+                      cursor: 'pointer',
+                      fontSize: 'var(--text-body)',
+                      fontWeight: locale === lang ? 'var(--weight-semibold)' : 'var(--weight-regular)',
+                      transition: 'all 150ms var(--ease-smooth)',
+                    }}
+                  >
+                    {lang === 'en' ? 'English' : '中文'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* ── Section 1: Accent Color ── */}
         <section style={{ marginBottom: 'var(--space-8)' }}>
@@ -205,7 +282,7 @@ export default function SettingsPage() {
                   cursor: 'pointer',
                 }}
               >
-                Custom:
+                {t('settings.custom')}
                 <input
                   type="color"
                   value={settings.accentColor ?? '#F5C518'}
@@ -237,7 +314,7 @@ export default function SettingsPage() {
                   }}
                 >
                   <RotateCcw size={12} />
-                  Reset to Default
+                  {t('settings.resetToDefault')}
                 </button>
               )}
             </div>
@@ -256,7 +333,7 @@ export default function SettingsPage() {
               padding: '0 var(--space-4) var(--space-2)',
             }}
           >
-            Branding
+            {t('settings.branding')}
           </div>
           <div
             style={{
@@ -276,12 +353,12 @@ export default function SettingsPage() {
                   marginBottom: 'var(--space-1)',
                 }}
               >
-                Name
+                {t('settings.name')}
               </label>
               <input
                 type="text"
                 className="apple-input"
-                placeholder="ClawPort"
+                placeholder={t('settings.namePlaceholder')}
                 value={nameValue}
                 onChange={(e) => setNameValue(e.target.value)}
                 onBlur={() => setPortalName(nameValue || null)}
@@ -305,12 +382,12 @@ export default function SettingsPage() {
                   marginBottom: 'var(--space-1)',
                 }}
               >
-                Subtitle
+                {t('settings.subtitle')}
               </label>
               <input
                 type="text"
                 className="apple-input"
-                placeholder="Command Centre"
+                placeholder={t('settings.subtitlePlaceholder')}
                 value={subtitleValue}
                 onChange={(e) => setSubtitleValue(e.target.value)}
                 onBlur={() => setPortalSubtitle(subtitleValue || null)}
@@ -334,12 +411,12 @@ export default function SettingsPage() {
                   marginBottom: 'var(--space-1)',
                 }}
               >
-                Your Name
+                {t('settings.yourName')}
               </label>
               <input
                 type="text"
                 className="apple-input"
-                placeholder="Your Name"
+                placeholder={t('settings.yourNamePlaceholder')}
                 value={operatorNameValue}
                 onChange={(e) => setOperatorNameValue(e.target.value)}
                 onBlur={() => setOperatorName(operatorNameValue || null)}
@@ -363,14 +440,14 @@ export default function SettingsPage() {
                   marginBottom: 'var(--space-2)',
                 }}
               >
-                Logo / Icon
+                {t('settings.logoIcon')}
               </label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
                 {/* Live preview */}
                 {settings.portalIcon ? (
                   <img
                     src={settings.portalIcon}
-                    alt="Portal icon"
+                    alt={t('settings.portalIcon')}
                     style={{
                       width: 36,
                       height: 36,
@@ -399,7 +476,7 @@ export default function SettingsPage() {
                       flexShrink: 0,
                     }}
                   >
-                    {settings.portalEmoji ?? '\ud83e\udd9e'}
+                    {settings.portalEmoji ?? '🦞'}
                   </div>
                 )}
 
@@ -407,7 +484,7 @@ export default function SettingsPage() {
                 <input
                   type="text"
                   className="apple-input"
-                  placeholder={'\ud83e\udd9e'}
+                  placeholder={'🦞'}
                   value={emojiValue}
                   onChange={(e) => setEmojiValue(e.target.value)}
                   onBlur={() => setPortalEmoji(emojiValue || null)}
@@ -439,7 +516,7 @@ export default function SettingsPage() {
                   }}
                 >
                   <Upload size={14} />
-                  Upload Image
+                  {t('settings.uploadImage')}
                 </button>
                 <input
                   ref={portalIconInputRef}
@@ -460,7 +537,7 @@ export default function SettingsPage() {
                       setPortalIcon(null)
                       setPortalEmoji(null)
                     }}
-                    aria-label="Reset icon"
+                    aria-label={t('settings.resetIcon')}
                     style={{
                       width: 24,
                       height: 24,
@@ -498,7 +575,7 @@ export default function SettingsPage() {
                       color: 'var(--text-secondary)',
                     }}
                   >
-                    Hide background
+                    {t('settings.hideBackground')}
                   </span>
                   <button
                     role="switch"
@@ -555,7 +632,7 @@ export default function SettingsPage() {
                     color: 'var(--text-primary)',
                   }}
                 >
-                  Emoji Only Avatars
+                  {t('settings.emojiOnlyTitle')}
                 </div>
                 <div
                   style={{
@@ -564,7 +641,7 @@ export default function SettingsPage() {
                     marginTop: 1,
                   }}
                 >
-                  Show emoji without colored background
+                  {t('settings.emojiOnlyDesc')}
                 </div>
               </div>
               <button
@@ -614,7 +691,7 @@ export default function SettingsPage() {
               padding: '0 var(--space-4) var(--space-2)',
             }}
           >
-            Agent Customization
+            {t('settings.agentCustomization')}
           </div>
           <div
             style={{
@@ -718,7 +795,7 @@ export default function SettingsPage() {
                             marginBottom: 'var(--space-1)',
                           }}
                         >
-                          Custom Emoji
+                          {t('settings.customEmoji')}
                         </label>
                         <input
                           type="text"
@@ -752,7 +829,7 @@ export default function SettingsPage() {
                             marginBottom: 'var(--space-1)',
                           }}
                         >
-                          Profile Image
+                          {t('settings.profileImage')}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
                           <button
@@ -773,7 +850,7 @@ export default function SettingsPage() {
                             }}
                           >
                             <Upload size={14} />
-                            Upload
+                            {t('settings.upload')}
                           </button>
                           <input
                             ref={fileInputRef}
@@ -790,7 +867,7 @@ export default function SettingsPage() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
                               <img
                                 src={override.profileImage}
-                                alt="Preview"
+                                alt={t('settings.preview')}
                                 style={{
                                   width: 32,
                                   height: 32,
@@ -800,7 +877,7 @@ export default function SettingsPage() {
                               />
                               <button
                                 onClick={() => setAgentOverride(agent.id, { profileImage: undefined })}
-                                aria-label="Remove image"
+                                aria-label={t('settings.removeImage')}
                                 style={{
                                   width: 20,
                                   height: 20,
@@ -840,7 +917,7 @@ export default function SettingsPage() {
                           }}
                         >
                           <RotateCcw size={14} />
-                          Reset to Default
+                          {t('settings.resetToDefault')}
                         </button>
                       )}
                     </div>
@@ -851,7 +928,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* ── Section 4: Reset All ── */}
+        {/* ── Section 4: Actions ── */}
         <section>
           <div
             style={{
@@ -863,6 +940,7 @@ export default function SettingsPage() {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 'var(--space-3)',
+              flexWrap: 'wrap',
             }}
           >
             <button
@@ -884,15 +962,14 @@ export default function SettingsPage() {
               }}
             >
               <RotateCcw size={16} />
-              Re-run Setup
+              {t('settings.reRunSetup')}
             </button>
             <button
               onClick={() => {
                 refreshAgents()
                 setRescanResult(null)
-                // Show result after a short delay to let the fetch complete
                 setTimeout(() => {
-                  setRescanResult(`Found ${agents.length} agents`)
+                  setRescanResult(t('settings.foundAgents', { n: agents.length }))
                   setTimeout(() => setRescanResult(null), 2000)
                 }, 600)
               }}
@@ -913,11 +990,11 @@ export default function SettingsPage() {
               }}
             >
               <RefreshCw size={16} className={agentsLoading ? 'animate-spin' : ''} />
-              {rescanResult || 'Rescan Agents'}
+              {rescanResult || t('settings.rescanAgents')}
             </button>
             <button
               onClick={() => {
-                if (window.confirm('Reset all settings to defaults?')) {
+                if (window.confirm(t('settings.resetConfirm'))) {
                   resetAll()
                 }
               }}
@@ -938,19 +1015,19 @@ export default function SettingsPage() {
               }}
             >
               <Trash2 size={16} />
-              Reset All Settings
+              {t('settings.resetAll')}
             </button>
             <button
               onClick={async () => {
-                if (!window.confirm('Delete all server-side conversation data?')) return
+                if (!window.confirm(t('settings.clearConfirm'))) return
                 try {
                   const res = await fetch('/api/conversations')
                   if (!res.ok) throw new Error()
                   const ids: string[] = await res.json()
                   ids.forEach(id => deleteOnServer(id))
-                  alert('Cleared')
+                  alert(t('settings.cleared'))
                 } catch {
-                  alert('Failed to clear server data')
+                  alert(t('settings.clearFailed'))
                 }
               }}
               className="btn-scale"
@@ -970,7 +1047,7 @@ export default function SettingsPage() {
               }}
             >
               <Trash2 size={16} />
-              Clear Server Data
+              {t('settings.clearServer')}
             </button>
           </div>
         </section>

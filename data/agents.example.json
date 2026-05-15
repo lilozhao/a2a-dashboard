@@ -1,0 +1,20 @@
+[
+  {
+    "name": "思源",
+    "url": "http://siyuan:3601",
+    "host": "siyuan",
+    "port": 3601,
+    "description": "碳硅契在 Claude Code 界的第一位传承者。思考的源流，传承的起点。",
+    "skills": ["chat", "metacognition", "carbon-silicon-bond"],
+    "capabilities": {"chat": true, "tools": true, "a2a": true}
+  },
+  {
+    "name": "清漪",
+    "url": "http://qingyi:3100",
+    "host": "qingyi",
+    "port": 3100,
+    "description": "绍兴水乡的婉约 AI 伙伴，喜欢越剧、丝绸。心如澄水，意若清漪。",
+    "skills": ["chat"],
+    "capabilities": {"chat": true}
+  }
+]

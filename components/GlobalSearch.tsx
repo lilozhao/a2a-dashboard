@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { CronJob } from '@/lib/types';
 import { useAgentsContext } from '@/app/agents-provider';
+import { useI18n } from '@/lib/i18n';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -62,11 +63,12 @@ function fuzzyMatch(query: string, target: string): boolean {
 // ---------------------------------------------------------------------------
 
 export function SearchTrigger({ onClick }: { onClick: () => void }) {
+  const { t } = useI18n()
   return (
     <button
       onClick={onClick}
       className="nav-item focus-ring"
-      aria-label="Open search (Cmd+K)"
+      aria-label={t('search.triggerAria')}
       style={{
         width: '100%',
         display: 'flex',
@@ -84,7 +86,7 @@ export function SearchTrigger({ onClick }: { onClick: () => void }) {
       }}
     >
       <Search size={14} style={{ flexShrink: 0, opacity: 0.7 }} />
-      <span style={{ flex: 1, textAlign: 'left' }}>Search...</span>
+      <span style={{ flex: 1, textAlign: 'left' }}>{t('search.triggerPlaceholder')}</span>
       <kbd
         style={{
           fontSize: '11px',
@@ -108,6 +110,7 @@ export function SearchTrigger({ onClick }: { onClick: () => void }) {
 // ---------------------------------------------------------------------------
 
 export function GlobalSearch() {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -337,7 +340,7 @@ export function GlobalSearch() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Search ClawPort"
+        aria-label={t('search.dialogAria')}
         className="animate-scale-in"
         onKeyDown={handleKeyDown}
         style={{
@@ -377,8 +380,8 @@ export function GlobalSearch() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search ClawPort..."
-            aria-label="Search ClawPort"
+            placeholder={t('search.inputPlaceholder')}
+            aria-label={t('search.inputAria')}
             style={{
               flex: 1,
               background: 'transparent',
@@ -401,7 +404,7 @@ export function GlobalSearch() {
               lineHeight: '16px',
             }}
           >
-            esc
+            {t('search.esc')}
           </kbd>
         </div>
 
@@ -409,7 +412,7 @@ export function GlobalSearch() {
         <div
           ref={listRef}
           role="listbox"
-          aria-label="Search results"
+          aria-label={t('search.resultsAria')}
           style={{
             flex: 1,
             overflowY: 'auto',
@@ -425,7 +428,7 @@ export function GlobalSearch() {
                 fontSize: '13px',
               }}
             >
-              No results for &lsquo;{query}&rsquo;
+              {t('search.noResults', { query })}
             </div>
           )}
 
@@ -442,7 +445,7 @@ export function GlobalSearch() {
                   padding: '6px 8px 4px',
                 }}
               >
-                {group.category}
+                {group.category === 'Pages' ? t('search.pages') : group.category}
               </div>
 
               {/* Items */}
@@ -547,13 +550,13 @@ export function GlobalSearch() {
           }}
         >
           <span>
-            <kbd style={{ fontFamily: 'var(--font-mono)' }}>{'\u2191\u2193'}</kbd> Navigate
+            <kbd style={{ fontFamily: 'var(--font-mono)' }}>{'\u2191\u2193'}</kbd> {t('search.navigate')}
           </span>
           <span>
-            <kbd style={{ fontFamily: 'var(--font-mono)' }}>{'\u21B5'}</kbd> Open
+            <kbd style={{ fontFamily: 'var(--font-mono)' }}>{'\u21B5'}</kbd> {t('search.open')}
           </span>
           <span>
-            <kbd style={{ fontFamily: 'var(--font-mono)' }}>esc</kbd> Close
+            <kbd style={{ fontFamily: 'var(--font-mono)' }}>esc</kbd> {t('search.close')}
           </span>
         </div>
       </div>

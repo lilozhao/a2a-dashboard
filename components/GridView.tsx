@@ -3,6 +3,7 @@
 import type { Agent, CronJob } from "@/lib/types"
 import { buildTeams } from "@/lib/teams"
 import { AgentAvatar } from "@/components/AgentAvatar"
+import { useI18n } from "@/lib/i18n"
 
 interface GridViewProps {
   agents: Agent[]
@@ -29,6 +30,7 @@ function AgentCard({
   selected: boolean
   onSelect: () => void
 }) {
+  const { t } = useI18n()
   const agentCrons = crons.filter((c) => c.agentId === agent.id)
   const cronStatus = worstStatus(agentCrons.map((c) => c.status))
   const cronColor =
@@ -142,7 +144,7 @@ function AgentCard({
                 display: "inline-block",
               }}
             />
-            {agentCrons.length} cron{agentCrons.length !== 1 ? "s" : ""}
+            {t('grid.crons', { n: agentCrons.length })}
           </span>
         )}
         {agent.tools.length > 0 && (
@@ -156,7 +158,7 @@ function AgentCard({
               borderRadius: 10,
             }}
           >
-            {agent.tools.length} tools
+            {t('grid.tools', { n: agent.tools.length })}
           </span>
         )}
       </div>
@@ -177,6 +179,7 @@ function TeamSection({
   errorCount: number
   children: React.ReactNode
 }) {
+  const { t } = useI18n()
   return (
     <div
       style={{
@@ -217,10 +220,10 @@ function TeamSection({
             marginLeft: "auto",
           }}
         >
-          {count} agent{count !== 1 ? "s" : ""}
+          {t('grid.agents', { n: count })}
           {errorCount > 0 && (
             <span style={{ color: "var(--system-red)", marginLeft: 6 }}>
-              {errorCount} err
+              {t('grid.err', { n: errorCount })}
             </span>
           )}
         </span>
@@ -231,6 +234,7 @@ function TeamSection({
 }
 
 export function GridView({ agents, crons, selectedId, onSelect }: GridViewProps) {
+  const { t } = useI18n()
   const { root, teams, soloOps } = buildTeams(agents)
 
   const totalCrons = crons.length
@@ -344,7 +348,7 @@ export function GridView({ agents, crons, selectedId, onSelect }: GridViewProps)
                   marginTop: 2,
                 }}
               >
-                agents
+                {t('grid.agents', { n: agents.length })}
               </div>
             </div>
             <div
@@ -372,7 +376,7 @@ export function GridView({ agents, crons, selectedId, onSelect }: GridViewProps)
                   marginTop: 2,
                 }}
               >
-                crons
+                {t('grid.crons', { n: totalCrons })}
               </div>
             </div>
             <div
@@ -400,7 +404,7 @@ export function GridView({ agents, crons, selectedId, onSelect }: GridViewProps)
                   marginTop: 2,
                 }}
               >
-                health
+                {t('grid.health')}
               </div>
             </div>
           </div>
@@ -425,7 +429,7 @@ export function GridView({ agents, crons, selectedId, onSelect }: GridViewProps)
           return (
             <TeamSection
               key={team.manager.id}
-              label={`Team ${team.manager.name}`}
+              label={t('grid.team', { name: team.manager.name })}
               icon={<AgentAvatar agent={team.manager} size={22} borderRadius={6} />}
               count={1 + team.members.length}
               errorCount={teamErrors}
@@ -452,7 +456,7 @@ export function GridView({ agents, crons, selectedId, onSelect }: GridViewProps)
         {/* Solo Ops column */}
         {soloOps.length > 0 && (
           <TeamSection
-            label="Solo Ops"
+            label={t('grid.soloOps')}
             icon={
               <span
                 style={{

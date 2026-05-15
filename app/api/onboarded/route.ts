@@ -1,24 +1,35 @@
-import { NextRequest } from 'next/server'
-import { isOnboarded, setOnboarded } from '@/lib/conversation-store'
-import { apiErrorResponse } from '@/lib/api-error'
+import { NextResponse } from 'next/server'
+import fs from 'fs'
+import path from 'path'
 
-export async function GET() {
+const DATA_FILE = path.join(process.cwd(), 'data', 'onboarded.json')
+
+function readOnboarded(): boolean {
   try {
-    return Response.json({ onboarded: isOnboarded() })
-  } catch (err) {
-    return apiErrorResponse(err, 'Failed to check onboarded status')
-  }
+    if (fs.existsSync(DATA_FILE)) {
+      const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'))
+      return data.onboarded === true
+    }
+  } catch {}
+  return false
 }
 
-export async function POST(req: NextRequest) {
+function writeOnboarded(value: boolean): void {
+  const dir = path.dirname(DATA_FILE)
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(DATA_FILE, JSON.stringify({ onboarded: value }))
+}
+
+export async function GET() {
+  return NextResponse.json({ onboarded: readOnboarded() })
+}
+
+export async function POST(request: Request) {
   try {
-    const body = await req.json()
-    if (typeof body.onboarded !== 'boolean') {
-      return Response.json({ error: 'onboarded boolean required' }, { status: 400 })
-    }
-    setOnboarded(body.onboarded)
-    return Response.json({ ok: true })
-  } catch (err) {
-    return apiErrorResponse(err, 'Failed to update onboarded status')
+    const body = await request.json()
+    writeOnboarded(body.onboarded === true)
+    return NextResponse.json({ onboarded: body.onboarded === true })
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 }

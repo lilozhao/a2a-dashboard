@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { Agent } from '@/lib/types'
 import {
   type ClawPortSettings,
@@ -11,6 +11,7 @@ import {
   hexToAccentFill,
   hexToContrastText,
 } from '@/lib/settings'
+import { I18nContext, type Locale, createT } from '@/lib/i18n'
 
 interface AgentDisplay {
   emoji: string
@@ -32,11 +33,12 @@ interface SettingsContextValue {
   clearAgentOverride: (agentId: string) => void
   getAgentDisplay: (agent: Agent) => AgentDisplay
   setLiveStreamPosition: (pos: { x: number; y: number } | null) => void
+  setLanguage: (lang: Locale) => void
   resetAll: () => void
 }
 
 const SettingsContext = createContext<SettingsContextValue>({
-  settings: { accentColor: null, portalName: null, portalSubtitle: null, portalEmoji: null, portalIcon: null, iconBgHidden: false, emojiOnly: false, operatorName: null, agentOverrides: {}, liveStreamPosition: null },
+  settings: { ...DEFAULTS },
   setAccentColor: () => {},
   setPortalName: () => {},
   setPortalSubtitle: () => {},
@@ -49,19 +51,17 @@ const SettingsContext = createContext<SettingsContextValue>({
   clearAgentOverride: () => {},
   getAgentDisplay: (agent) => ({ emoji: agent.emoji }),
   setLiveStreamPosition: () => {},
+  setLanguage: () => {},
   resetAll: () => {},
 })
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  // Initialize with defaults so server and client render the same HTML.
-  // Hydrate from localStorage after mount to avoid hydration mismatch.
   const [settings, setSettings] = useState<ClawPortSettings>({ ...DEFAULTS })
 
   useEffect(() => {
     setSettings(loadSettings())
   }, [])
 
-  // Apply accent color CSS variables when settings change
   useEffect(() => {
     const el = document.documentElement.style
     if (settings.accentColor) {
@@ -75,64 +75,49 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [settings.accentColor])
 
+  useEffect(() => {
+    document.documentElement.lang = settings.language
+  }, [settings.language])
+
   const update = useCallback((next: ClawPortSettings) => {
     setSettings(next)
     saveSettings(next)
   }, [])
 
   const setAccentColor = useCallback(
-    (color: string | null) => {
-      update({ ...settings, accentColor: color })
-    },
+    (color: string | null) => update({ ...settings, accentColor: color }),
     [settings, update],
   )
-
   const setPortalName = useCallback(
-    (name: string | null) => {
-      update({ ...settings, portalName: name || null })
-    },
+    (name: string | null) => update({ ...settings, portalName: name || null }),
     [settings, update],
   )
-
   const setPortalSubtitle = useCallback(
-    (subtitle: string | null) => {
-      update({ ...settings, portalSubtitle: subtitle || null })
-    },
+    (subtitle: string | null) => update({ ...settings, portalSubtitle: subtitle || null }),
     [settings, update],
   )
-
   const setPortalEmoji = useCallback(
-    (emoji: string | null) => {
-      update({ ...settings, portalEmoji: emoji || null })
-    },
+    (emoji: string | null) => update({ ...settings, portalEmoji: emoji || null }),
     [settings, update],
   )
-
   const setPortalIcon = useCallback(
-    (icon: string | null) => {
-      update({ ...settings, portalIcon: icon })
-    },
+    (icon: string | null) => update({ ...settings, portalIcon: icon }),
     [settings, update],
   )
-
   const setIconBgHidden = useCallback(
-    (hidden: boolean) => {
-      update({ ...settings, iconBgHidden: hidden })
-    },
+    (hidden: boolean) => update({ ...settings, iconBgHidden: hidden }),
     [settings, update],
   )
-
   const setEmojiOnly = useCallback(
-    (emojiOnly: boolean) => {
-      update({ ...settings, emojiOnly })
-    },
+    (emojiOnly: boolean) => update({ ...settings, emojiOnly }),
     [settings, update],
   )
-
   const setOperatorName = useCallback(
-    (name: string | null) => {
-      update({ ...settings, operatorName: name || null })
-    },
+    (name: string | null) => update({ ...settings, operatorName: name || null }),
+    [settings, update],
+  )
+  const setLanguage = useCallback(
+    (lang: Locale) => update({ ...settings, language: lang }),
     [settings, update],
   )
 
@@ -159,9 +144,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   )
 
   const setLiveStreamPosition = useCallback(
-    (pos: { x: number; y: number } | null) => {
-      update({ ...settings, liveStreamPosition: pos })
-    },
+    (pos: { x: number; y: number } | null) => update({ ...settings, liveStreamPosition: pos }),
     [settings, update],
   )
 
@@ -178,7 +161,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   )
 
   const resetAll = useCallback(() => {
-    const defaults: ClawPortSettings = {
+    update({
       accentColor: null,
       portalName: null,
       portalSubtitle: null,
@@ -189,9 +172,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       operatorName: null,
       agentOverrides: {},
       liveStreamPosition: null,
-    }
-    update(defaults)
+      language: 'en',
+    })
   }, [update])
+
+  const locale = settings.language
+  const t = useMemo(() => createT(locale), [locale])
+  const i18nValue = useMemo(() => ({ locale, setLocale: setLanguage, t }), [locale, setLanguage])
 
   return (
     <SettingsContext.Provider
@@ -209,10 +196,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         clearAgentOverride,
         getAgentDisplay,
         setLiveStreamPosition,
+        setLanguage,
         resetAll,
       }}
     >
-      {children}
+      <I18nContext.Provider value={i18nValue}>
+        {children}
+      </I18nContext.Provider>
     </SettingsContext.Provider>
   )
 }

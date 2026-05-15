@@ -3,10 +3,19 @@
 import { useRef, useCallback } from 'react';
 import { THEMES } from '@/lib/themes';
 import { useTheme } from '@/app/providers';
+import { useI18n } from '@/lib/i18n';
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const themeLabelMap: Record<string, string> = {
+    dark: t('theme.dark'),
+    glass: t('theme.glass'),
+    color: t('theme.color'),
+    light: t('theme.light'),
+  }
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -45,25 +54,25 @@ export function ThemeToggle() {
           paddingLeft: '4px',
         }}
       >
-        Theme
+        {t('theme.label')}
       </div>
       <div
         ref={containerRef}
         className="flex flex-wrap gap-1.5"
         role="radiogroup"
-        aria-label="Theme selection"
+        aria-label={t('theme.selectionAria')}
         onKeyDown={handleKeyDown}
       >
-        {THEMES.map((t) => {
-          const isActive = theme === t.id;
+        {THEMES.map((th) => {
+          const isActive = theme === th.id;
           return (
             <button
-              key={t.id}
-              onClick={() => setTheme(t.id)}
-              title={t.label}
+              key={th.id}
+              onClick={() => setTheme(th.id)}
+              title={themeLabelMap[th.id]}
               role="radio"
               aria-checked={isActive}
-              aria-label={`${t.label} theme`}
+              aria-label={t('theme.selectAria', { label: themeLabelMap[th.id] })}
               tabIndex={isActive ? 0 : -1}
               className="focus-ring"
               style={{
@@ -86,7 +95,7 @@ export function ThemeToggle() {
               }}
             >
               <span style={{ fontSize: '13px', lineHeight: 1 }}>
-                {t.emoji}
+                {th.emoji}
               </span>
               {isActive && (
                 <span
@@ -96,7 +105,7 @@ export function ThemeToggle() {
                     letterSpacing: '-0.01em',
                   }}
                 >
-                  {t.label}
+                  {themeLabelMap[th.id]}
                 </span>
               )}
             </button>

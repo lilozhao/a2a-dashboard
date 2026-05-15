@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback } from "react"
 import type { Agent, CronJob } from "@/lib/types"
 import { AgentAvatar } from "@/components/AgentAvatar"
+import { useI18n } from "@/lib/i18n"
 
 interface FeedViewProps {
   agents: Agent[]
@@ -13,60 +14,12 @@ interface FeedViewProps {
 
 type Filter = "all" | "error" | "ok"
 
-const PILLS: { key: Filter; label: string; dotColor: string }[] = [
-  { key: "all", label: "All", dotColor: "var(--text-primary)" },
-  { key: "ok", label: "Healthy", dotColor: "var(--system-green)" },
-  { key: "error", label: "Errors", dotColor: "var(--system-red)" },
+const PILLS: { key: Filter; dotColor: string }[] = [
+  { key: "all", dotColor: "var(--text-primary)" },
+  { key: "ok", dotColor: "var(--system-green)" },
+  { key: "error", dotColor: "var(--system-red)" },
 ]
 
-function relativeTime(dateStr: string): string {
-  const now = Date.now()
-  const then = new Date(dateStr).getTime()
-  if (isNaN(then)) return dateStr
-  const diffMs = now - then
-  const mins = Math.floor(diffMs / 60000)
-  if (mins < 1) return "Just now"
-  if (mins < 60) return `${mins}m ago`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days === 1) return "Yesterday"
-  if (days < 7) return `${days}d ago`
-  return new Date(dateStr).toLocaleDateString()
-}
-
-function StatusBadge({ status }: { status: CronJob["status"] }) {
-  const bg =
-    status === "ok"
-      ? "color-mix(in srgb, var(--system-green) 15%, transparent)"
-      : status === "error"
-        ? "color-mix(in srgb, var(--system-red) 15%, transparent)"
-        : "var(--fill-tertiary)"
-  const color =
-    status === "ok"
-      ? "var(--system-green)"
-      : status === "error"
-        ? "var(--system-red)"
-        : "var(--text-tertiary)"
-  const label = status === "ok" ? "healthy" : status
-
-  return (
-    <span
-      style={{
-        fontSize: "var(--text-caption2)",
-        fontWeight: "var(--weight-semibold)",
-        color,
-        background: bg,
-        padding: "2px 8px",
-        borderRadius: 10,
-        textTransform: "uppercase",
-        letterSpacing: "0.02em",
-      }}
-    >
-      {label}
-    </span>
-  )
-}
 
 function StatCard({
   value,
@@ -132,8 +85,64 @@ function StatCard({
 }
 
 export function FeedView({ agents, crons, selectedId, onSelect }: FeedViewProps) {
+  const { t } = useI18n()
   const [filter, setFilter] = useState<Filter>("all")
   const pillsRef = useRef<HTMLDivElement>(null)
+
+  const filterLabels: Record<Filter, string> = {
+    all: t('feed.all'),
+    ok: t('feed.healthy'),
+    error: t('feed.errors'),
+  }
+
+  function relativeTime(dateStr: string): string {
+    const now = Date.now()
+    const then = new Date(dateStr).getTime()
+    if (isNaN(then)) return dateStr
+    const diffMs = now - then
+    const mins = Math.floor(diffMs / 60000)
+    if (mins < 1) return t('feed.justNow')
+    if (mins < 60) return `${mins}${t('feed.minutesAgo')}`
+    const hours = Math.floor(mins / 60)
+    if (hours < 24) return `${hours}${t('feed.hoursAgo')}`
+    const days = Math.floor(hours / 24)
+    if (days === 1) return t('feed.yesterday')
+    if (days < 7) return `${days}${t('feed.daysAgo')}`
+    return new Date(dateStr).toLocaleDateString()
+  }
+
+  function StatusBadge({ status }: { status: CronJob["status"] }) {
+    const bg =
+      status === "ok"
+        ? "color-mix(in srgb, var(--system-green) 15%, transparent)"
+        : status === "error"
+          ? "color-mix(in srgb, var(--system-red) 15%, transparent)"
+          : "var(--fill-tertiary)"
+    const color =
+      status === "ok"
+        ? "var(--system-green)"
+        : status === "error"
+          ? "var(--system-red)"
+          : "var(--text-tertiary)"
+    const label = status === "ok" ? t('feed.healthyStatus') : status
+
+    return (
+      <span
+        style={{
+          fontSize: "var(--text-caption2)",
+          fontWeight: "var(--weight-semibold)",
+          color,
+          background: bg,
+          padding: "2px 8px",
+          borderRadius: 10,
+          textTransform: "uppercase",
+          letterSpacing: "0.02em",
+        }}
+      >
+        {label}
+      </span>
+    )
+  }
 
   const agentMap = new Map(agents.map((a) => [a.id, a]))
 
@@ -191,7 +200,7 @@ export function FeedView({ agents, crons, selectedId, onSelect }: FeedViewProps)
       >
         <StatCard
           value={counts.all}
-          label="Total crons"
+          label={t('feed.totalCrons')}
           color="var(--text-primary)"
           icon={
             <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
@@ -202,7 +211,7 @@ export function FeedView({ agents, crons, selectedId, onSelect }: FeedViewProps)
         />
         <StatCard
           value={counts.ok}
-          label="Healthy"
+          label={t('feed.healthy')}
           color="var(--system-green)"
           icon={
             <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
@@ -213,7 +222,7 @@ export function FeedView({ agents, crons, selectedId, onSelect }: FeedViewProps)
         />
         <StatCard
           value={counts.error}
-          label="Errors"
+          label={t('feed.errors')}
           color={counts.error > 0 ? "var(--system-red)" : "var(--text-tertiary)"}
           icon={
             <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
@@ -225,7 +234,7 @@ export function FeedView({ agents, crons, selectedId, onSelect }: FeedViewProps)
         />
         <StatCard
           value={idleCount}
-          label="Idle"
+          label={t('feed.idle')}
           color="var(--text-tertiary)"
           icon={
             <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
@@ -290,7 +299,7 @@ export function FeedView({ agents, crons, selectedId, onSelect }: FeedViewProps)
                 }}
                 className={pill.key === "error" && counts.error > 0 ? "animate-error-pulse" : ""}
               />
-              <span>{pill.label}</span>
+              <span>{filterLabels[pill.key]}</span>
               <span
                 style={{
                   fontWeight: "var(--weight-semibold)",
@@ -324,10 +333,10 @@ export function FeedView({ agents, crons, selectedId, onSelect }: FeedViewProps)
             <polyline points="8 4.5 8 8 10.5 10" stroke="var(--fill-tertiary)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div style={{ fontSize: "var(--text-body)", fontWeight: "var(--weight-medium)" }}>
-            {filter === "all" ? "No cron jobs configured" : `No ${filter} crons`}
+            {filter === "all" ? t('feed.noCrons') : t('feed.noFilteredCrons', { filter })}
           </div>
           <div style={{ fontSize: "var(--text-caption1)", marginTop: "var(--space-1)" }}>
-            {filter !== "all" ? "Try changing the filter" : "Crons will appear here once configured"}
+            {filter !== "all" ? t('feed.changeFilter') : t('feed.cronsAppear')}
           </div>
         </div>
       ) : (
@@ -401,7 +410,7 @@ export function FeedView({ agents, crons, selectedId, onSelect }: FeedViewProps)
                         color: "var(--text-primary)",
                       }}
                     >
-                      {agent?.name ?? "Unknown"}
+                      {agent?.name ?? t('feed.unknown')}
                     </span>
                     <span
                       style={{

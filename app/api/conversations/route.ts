@@ -1,11 +1,16 @@
-import { listAgentIds } from '@/lib/conversation-store'
-import { apiErrorResponse } from '@/lib/api-error'
+import { NextResponse } from 'next/server'
+import fs from 'fs'
+import path from 'path'
+
+const DATA_DIR = path.join(process.cwd(), 'data', 'conversations')
 
 export async function GET() {
   try {
-    const ids = listAgentIds()
-    return Response.json(ids)
-  } catch (err) {
-    return apiErrorResponse(err, 'Failed to list conversations')
+    if (!fs.existsSync(DATA_DIR)) return NextResponse.json([])
+    const files = fs.readdirSync(DATA_DIR).filter(f => f.endsWith('.json'))
+    const ids = files.map(f => decodeURIComponent(f.replace('.json', '')))
+    return NextResponse.json(ids)
+  } catch {
+    return NextResponse.json([])
   }
 }

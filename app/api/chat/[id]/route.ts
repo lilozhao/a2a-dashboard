@@ -2,17 +2,11 @@ export const runtime = 'nodejs'
 
 import { getAgent } from '@/lib/agents'
 import { validateChatMessages } from '@/lib/validation'
-import { hasImageContent, extractImageAttachments, buildTextPrompt, sendViaOpenClaw } from '@/lib/anthropic'
-import { getOpenAIClient } from '@/lib/openai'
-import type OpenAI from 'openai'
-
-const GATEWAY_TOKEN = process.env.OPENCLAW_GATEWAY_TOKEN || ''
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const openai = getOpenAIClient()
   const { id } = await params
   const agent = await getAgent(id)
 
@@ -46,75 +40,45 @@ export async function POST(
   const rawBody = body as Record<string, unknown>
   const operatorName = typeof rawBody.operatorName === 'string' ? rawBody.operatorName : 'Operator'
 
-  const systemPrompt = agent.soul
-    ? `${agent.soul}\n\nYou are speaking directly with ${operatorName}, your operator. Stay fully in character. Be concise — this is a live chat. 2-4 sentences unless detail is asked for. No em dashes.`
+  const systemPrompt = agent.description
+    ? `${agent.description}\n\nYou are speaking directly with ${operatorName}. Stay fully in character. Be concise — this is a live chat. 2-4 sentences unless detail is asked for. No em dashes.`
     : `You are ${agent.name}, ${agent.title}. Respond in character. Be concise. No em dashes.`
 
-  // When the LATEST user message contains images, use the OpenClaw gateway's
-  // chat.send pipeline. Only check the last message — older messages with images
-  // should not force all future messages through this path.
-  const lastUserMsg = [...messages].reverse().find(m => m.role === 'user')
-  const latestHasImages = lastUserMsg ? hasImageContent([lastUserMsg]) : false
-
-  if (latestHasImages && GATEWAY_TOKEN) {
-    const attachments = extractImageAttachments([lastUserMsg!])
-    const textPrompt = buildTextPrompt(systemPrompt, messages)
-
-    const response = await sendViaOpenClaw({
-      gatewayToken: GATEWAY_TOKEN,
-      message: textPrompt,
-      attachments,
+  try {
+    // Call agent's own /v1/chat/completions endpoint directly
+    const agentResponse = await fetch(`${agent.url}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: agent.model || 'default',
+        stream: false,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...messages.map(m => ({ role: m.role, content: m.content })),
+        ],
+      }),
+      signal: AbortSignal.timeout(60000),
     })
 
-    // Return as a non-streaming SSE response (complete text at once)
+    if (!agentResponse.ok) {
+      throw new Error(`Agent returned HTTP ${agentResponse.status}`)
+    }
+
+    const data = await agentResponse.json()
+    const content = data?.choices?.[0]?.message?.content || ''
+
+    // Wrap non-streaming response as SSE for UI compatibility
     const encoder = new TextEncoder()
-    const content = response || 'I had trouble processing that image. Could you try again or describe what you see?'
     const streamBody = new ReadableStream({
       start(controller) {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content })}\n\n`))
+        // Simulate streaming by sending content in chunks
+        const chunkSize = 20
+        for (let i = 0; i < content.length; i += chunkSize) {
+          const chunk = content.slice(i, i + chunkSize)
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: chunk })}\n\n`))
+        }
         controller.enqueue(encoder.encode('data: [DONE]\n\n'))
         controller.close()
-      },
-    })
-
-    return new Response(streamBody, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        Connection: 'keep-alive',
-      },
-    })
-  }
-
-  try {
-    const stream = await openai.chat.completions.create({
-      model: agent.model || 'claude-sonnet-4-6',
-      stream: true,
-      messages: [
-        { role: 'system' as const, content: systemPrompt },
-        ...messages.map(m => ({ role: m.role, content: m.content })),
-      ] as OpenAI.ChatCompletionMessageParam[],
-    })
-
-    const streamBody = new ReadableStream({
-      async start(controller) {
-        const encoder = new TextEncoder()
-        try {
-          for await (const chunk of stream) {
-            const content = chunk.choices[0]?.delta?.content || ''
-            if (content) {
-              controller.enqueue(
-                encoder.encode(`data: ${JSON.stringify({ content })}\n\n`)
-              )
-            }
-          }
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-        } catch (err) {
-          console.error('Stream error:', err)
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-        } finally {
-          controller.close()
-        }
       },
     })
 
@@ -128,10 +92,8 @@ export async function POST(
   } catch (err: unknown) {
     console.error('Chat API error:', err)
 
-    let userMessage = 'Chat failed. Make sure OpenClaw gateway is running.'
-    if (err instanceof Error && 'status' in err && (err as { status: number }).status === 405) {
-      userMessage = 'Gateway returned 405. Enable the HTTP endpoint: set gateway.http.endpoints.chatCompletions.enabled = true in ~/.openclaw/openclaw.json, then restart the gateway.'
-    }
+    const errMsg = err instanceof Error ? err.message : 'Unknown error'
+    let userMessage = `Chat request failed: ${errMsg}`
 
     return new Response(
       JSON.stringify({ error: userMessage }),

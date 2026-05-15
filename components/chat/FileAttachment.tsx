@@ -1,5 +1,6 @@
 'use client'
 import React from 'react'
+import { useI18n } from '@/lib/i18n'
 
 interface FileAttachmentProps {
   name: string
@@ -61,6 +62,7 @@ function fileIcon(mimeType?: string, name?: string): React.ReactNode {
 }
 
 export function FileAttachment({ name, size, mimeType, url, isUser }: FileAttachmentProps) {
+  const { t } = useI18n()
   return (
     <div style={{
       display: 'flex',
@@ -115,7 +117,7 @@ export function FileAttachment({ name, size, mimeType, url, isUser }: FileAttach
       <a
         href={url}
         download={name}
-        aria-label={`Download ${name}`}
+        aria-label={t('chat.download', { name })}
         style={{
           width: 28,
           height: 28,

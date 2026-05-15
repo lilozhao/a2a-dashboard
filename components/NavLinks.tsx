@@ -2,12 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { Map, MessageSquare, Clock, Activity, Brain, Columns3, BookOpen, Settings, DollarSign } from 'lucide-react';
+import { Map, MessageSquare, Activity, Settings } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { CronJob } from '@/lib/types';
 import { useSettings } from '@/app/settings-provider';
 import { useAgentsContext } from '@/app/agents-provider';
+import { useI18n } from '@/lib/i18n';
 
 function getInitials(name: string | null): string {
   if (!name) return '??'
@@ -16,61 +15,28 @@ function getInitials(name: string | null): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
 
-// ---------------------------------------------------------------------------
-// Nav item definition
-// ---------------------------------------------------------------------------
-
 interface NavItem {
   href: string;
-  label: string;
+  labelKey: string;
   icon: LucideIcon;
-  badge?: 'agents' | 'unread' | 'errors';
+  badge?: 'agents' | 'health';
 }
-
-const NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Map', icon: Map, badge: 'agents' },
-  { href: '/kanban', label: 'Kanban', icon: Columns3 },
-  { href: '/chat', label: 'Messages', icon: MessageSquare, badge: 'unread' },
-  { href: '/crons', label: 'Crons', icon: Clock, badge: 'errors' },
-  { href: '/activity', label: 'Activity', icon: Activity },
-  { href: '/costs', label: 'Costs', icon: DollarSign },
-  { href: '/memory', label: 'Memory', icon: Brain },
-  { href: '/docs', label: 'Docs', icon: BookOpen },
-  { href: '/settings', label: 'Settings', icon: Settings },
-];
-
-// ---------------------------------------------------------------------------
-// NavLinks component
-// ---------------------------------------------------------------------------
 
 export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) {
   const pathname = usePathname();
   const { settings } = useSettings();
-  const { agents } = useAgentsContext();
-  const agentCount = agents.length > 0 ? agents.length : null;
-  const [cronCount, setCronCount] = useState<number | null>(null);
-  const [cronErrorCount, setCronErrorCount] = useState<number | null>(null);
+  const { t } = useI18n();
+  const agents = useAgentsContext().agents
 
-  // Fetch cron error count
-  useEffect(() => {
-    fetch('/api/crons')
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((data: unknown) => {
-        const crons: CronJob[] = Array.isArray(data)
-          ? data
-          : (data as { crons?: CronJob[] })?.crons ?? [];
-        setCronCount(crons.length);
-        setCronErrorCount(crons.filter((c) => c.status === 'error').length);
-      })
-      .catch(() => {
-        setCronErrorCount(null);
-      });
-  }, []);
+  const NAV_ITEMS: NavItem[] = [
+    { href: '/', labelKey: 'nav.map', icon: Map, badge: 'agents' },
+    { href: '/health', labelKey: 'nav.health', icon: Activity, badge: 'health' },
+    { href: '/chat', labelKey: 'nav.messages', icon: MessageSquare },
+    { href: '/settings', labelKey: 'nav.settings', icon: Settings },
+  ];
+  const agentCount = agents.length > 0 ? agents.length : null
+  const onlineCount = agents.filter(a => a.healthy).length
 
-  // Resolve badge content per nav item
   function getBadge(item: NavItem): React.ReactNode {
     if (item.badge === 'agents' && agentCount !== null) {
       return (
@@ -91,8 +57,8 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
         </span>
       );
     }
-    if (item.badge === 'errors' && cronCount !== null) {
-      const hasErrors = cronErrorCount !== null && cronErrorCount > 0;
+    if (item.badge === 'health' && agentCount !== null) {
+      const hasOffline = onlineCount < agentCount
       return (
         <span
           style={{
@@ -109,17 +75,17 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
               fontFamily: 'var(--font-mono)',
               padding: '1px 6px',
               borderRadius: 'var(--radius-sm)',
-              background: hasErrors ? 'rgba(255,69,58,0.1)' : 'var(--fill-quaternary)',
-              color: hasErrors ? 'var(--system-red)' : 'var(--text-tertiary)',
+              background: hasOffline ? 'rgba(255,69,58,0.1)' : 'var(--fill-quaternary)',
+              color: hasOffline ? 'var(--system-red)' : 'var(--text-tertiary)',
               lineHeight: '16px',
-              fontWeight: hasErrors ? 600 : undefined,
+              fontWeight: hasOffline ? 600 : undefined,
             }}
           >
-            {hasErrors ? `${cronErrorCount} err` : cronCount}
+            {onlineCount}/{agentCount}
           </span>
-          {hasErrors && (
+          {hasOffline && (
             <span
-              aria-label={`${cronErrorCount} cron error${cronErrorCount > 1 ? 's' : ''}`}
+              aria-label={t('health.offlineCount', { n: agentCount - onlineCount })}
               style={{
                 width: '6px',
                 height: '6px',
@@ -138,9 +104,7 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
 
   return (
     <nav className="flex-1 flex flex-col" style={{ minHeight: 0, overflow: 'hidden' }} aria-label="Main navigation">
-      {/* Scrollable nav items */}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 8px' }}>
-        {/* Section header */}
         <div
           style={{
             fontSize: '11px',
@@ -152,7 +116,7 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
             marginBottom: '2px',
           }}
         >
-          Workspace
+          {t('nav.network')}
         </div>
 
         <div className="flex flex-col gap-0.5">
@@ -169,7 +133,7 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
                 key={item.href}
                 href={item.href}
                 className={`nav-item focus-ring ${isActive ? 'nav-item-active' : ''}`}
-                aria-label={item.label}
+                aria-label={t(item.labelKey)}
                 aria-current={isActive ? 'page' : undefined}
                 style={{
                   display: 'flex',
@@ -194,7 +158,7 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
                     transition: 'color 100ms var(--ease-smooth)',
                   }}
                 />
-                <span style={{ flex: 1 }}>{item.label}</span>
+                <span style={{ flex: 1 }}>{t(item.labelKey)}</span>
                 {getBadge(item)}
               </Link>
             );
@@ -202,11 +166,9 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
         </div>
       </div>
 
-      {/* Pinned bottom: usage widget + user footer */}
       <div style={{ flexShrink: 0 }}>
         {bottomSlot}
 
-        {/* User footer */}
         <div
           style={{
             borderTop: '1px solid var(--separator)',
@@ -243,7 +205,7 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
                   whiteSpace: 'nowrap',
                 }}
               >
-                {settings.operatorName ?? 'Operator'}
+                {settings.operatorName ?? t('nav.operator')}
               </div>
               <div
                 style={{
@@ -251,7 +213,7 @@ export function NavLinks({ bottomSlot }: { bottomSlot?: React.ReactNode } = {}) 
                   color: 'var(--text-tertiary)',
                 }}
               >
-                Owner
+                {t('nav.owner')}
               </div>
             </div>
           </div>

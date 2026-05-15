@@ -33,7 +33,7 @@ export interface Conversation {
 
 export type ConversationStore = Record<string, Conversation>
 
-const STORAGE_KEY = 'clawport-conversations'
+const STORAGE_KEY = 'a2a-dash-conversations'
 
 export function loadConversations(): ConversationStore {
   if (typeof window === 'undefined') return {}
