@@ -32,6 +32,7 @@ export interface A2ARegistryAgent {
   host: string
   port: number
   description: string
+  emoji?: string
   skills: string[]
   capabilities: Record<string, boolean>
   url: string

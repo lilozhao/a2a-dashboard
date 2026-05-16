@@ -31,7 +31,7 @@ function mapRegistryAgent(ra: A2ARegistryAgent, index: number): AgentEntry {
     soulPath: null,
     voiceId: null,
     color: getAgentColor(index),
-    emoji: getAgentEmoji(ra.name),
+    emoji: ra.emoji || getAgentEmoji(ra.name),
     model: null, // filled from health check
     tools,
     memoryPath: null,

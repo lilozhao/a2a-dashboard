@@ -156,6 +156,7 @@ export async function loadLocalAgents(): Promise<A2ARegistryAgent[]> {
       port: a.port || 3100,
       url: a.url || `http://${a.host || a.name}:${a.port || 3100}`,
       description: a.description || '',
+      emoji: a.emoji || undefined,
       skills: a.skills || [],
       capabilities: a.capabilities || {},
       agentCard: a.agentCard || '',
